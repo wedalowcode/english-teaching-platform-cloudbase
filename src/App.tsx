@@ -1,8 +1,4 @@
-import {
-  Navigate,
-  Route,
-  Routes,
-} from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 
 import AdminLayout from "@/components/layout/AdminLayout";
 
@@ -14,43 +10,27 @@ import LoginPage from "@/pages/auth/LoginPage";
 
 import RegisterPage from "@/pages/auth/RegisterPage";
 
-import {
-  GuestOnly,
-  RequireAuth,
-} from "@/components/auth/AuthGuard";
+import UserListPage from "@/pages/admin/users/UserListPage";
+
+import { GuestOnly, RequireAuth } from "@/components/auth/AuthGuard";
 
 export default function App() {
   return (
     <Routes>
-      <Route
-        path="/"
-        element={<Navigate to="/admin" replace />}
-      />
+      <Route path="/" element={<Navigate to="/admin" replace />} />
 
       {/* 未登录用户才能访问 */}
       <Route element={<GuestOnly />}>
-        <Route
-          path="/login"
-          element={<LoginPage />}
-        />
+        <Route path="/login" element={<LoginPage />} />
 
-        <Route
-          path="/register"
-          element={<RegisterPage />}
-        />
+        <Route path="/register" element={<RegisterPage />} />
       </Route>
 
       {/* 登录用户才能访问 */}
       <Route element={<RequireAuth />}>
-        <Route
-          path="/admin"
-          element={<AdminLayout />}
-        >
-          <Route
-            index
-            element={<DashboardPage />}
-          />
-
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="users" element={<UserListPage />} />
           <Route
             path="customers"
             element={
@@ -123,10 +103,7 @@ export default function App() {
         </Route>
       </Route>
 
-      <Route
-        path="*"
-        element={<Navigate to="/admin" replace />}
-      />
+      <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>
   );
 }

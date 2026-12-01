@@ -16,17 +16,18 @@ import {
 
 import { adminMenuGroups } from "@/config/menu";
 
+import { useBusinessUser } from "@/contexts/BusinessUserContext";
+
 export default function AppSidebar() {
   const location = useLocation();
-
+  const { businessUser } = useBusinessUser();
   function isMenuActive(href: string) {
     if (href === "/admin") {
       return location.pathname === "/admin";
     }
 
     return (
-      location.pathname === href ||
-      location.pathname.startsWith(`${href}/`)
+      location.pathname === href || location.pathname.startsWith(`${href}/`)
     );
   }
 
@@ -41,12 +42,8 @@ export default function AppSidebar() {
               </div>
 
               <div className="flex flex-col gap-0.5 leading-none">
-                <span className="font-semibold">
-                  英语教学平台
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  管理系统
-                </span>
+                <span className="font-semibold">英语教学平台</span>
+                <span className="text-xs text-muted-foreground">管理系统</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -54,35 +51,39 @@ export default function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {adminMenuGroups.map((group) => (
-          <SidebarGroup key={group.title}>
-            <SidebarGroupLabel>
-              {group.title}
-            </SidebarGroupLabel>
+        {adminMenuGroups
+          .filter((group) => {
+            if (group.title === "系统管理") {
+              return businessUser?.is_admin === true;
+            }
 
-            <SidebarMenu>
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = isMenuActive(item.href);
+            return true;
+          })
+          .map((group) => (
+            <SidebarGroup key={group.title}>
+              <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
 
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      isActive={active}
-                      tooltip={item.title}
-                      render={
-                        <NavLink to={item.href} />
-                      }
-                    >
-                      <Icon />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroup>
-        ))}
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isMenuActive(item.href);
+
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton
+                        isActive={active}
+                        tooltip={item.title}
+                        render={<NavLink to={item.href} />}
+                      >
+                        <Icon />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
       </SidebarContent>
 
       <SidebarRail />

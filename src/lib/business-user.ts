@@ -14,6 +14,7 @@ export type BusinessUser = {
   name: string;
   email: string;
   status: BusinessUserStatus;
+  is_admin: boolean;
 };
 
 export type BusinessUserSyncResult =
