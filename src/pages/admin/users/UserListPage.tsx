@@ -28,7 +28,7 @@ import {
 } from "@/lib/business-user";
 import { useNavigate } from "react-router";
 
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 
 const statusLabels: Record<BusinessUserStatus, string> = {
   pending: "待开通",
@@ -232,13 +232,24 @@ export default function UserListPage() {
           setPage(1);
         }}
         actions={(row) => (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleCopyEmail(row.email)}
-          >
-            复制邮箱
-          </Button>
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(`/admin/users/${row.id}/edit`)}
+            >
+              <Pencil />
+              编辑
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handleCopyEmail(row.email)}
+            >
+              复制邮箱
+            </Button>
+          </div>
         )}
       />
     </div>

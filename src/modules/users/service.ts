@@ -2,11 +2,15 @@ import { cloudbase } from "@/lib/cloudbase";
 
 import {
   userFormSchema,
+  userIdSchema,
   userListQuerySchema,
+  userUpdateSchema,
   type UserFormValues,
+  type UserUpdateValues,
 } from "./schema";
 
 import type {
+  UserDetail,
   UserListItem,
   UserListParams,
   UserListResult,
@@ -107,5 +111,75 @@ export async function createUser(
     }
 
     throw new Error(error.message);
+  }
+}
+
+/**
+ * 根据 ID 查询用户详情
+ */
+export async function getUserById(
+  id: string
+): Promise<UserDetail | null> {
+  // 地址栏里的 ID 不可信，不合法就当作用户不存在
+  if (!userIdSchema.safeParse(id).success) {
+    return null;
+  }
+
+  const db = cloudbase.rdb();
+
+  const { data, error } = await db
+    .from("users")
+    .select("id, name, email, phone")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data as UserDetail | null;
+}
+
+/**
+ * 更新用户资料
+ */
+export async function updateUser(
+  id: string,
+  rawData: UserUpdateValues
+): Promise<void> {
+  if (!userIdSchema.safeParse(id).success) {
+    throw new Error("用户 ID 不合法");
+  }
+
+  // 在 Service 层再次校验
+  const data = userUpdateSchema.parse(rawData);
+
+  // 空字符串转换为 null
+  const phone = data.phone || null;
+
+  const db = cloudbase.rdb();
+
+  const { error } = await db
+    .from("users")
+    .update({
+      name: data.name,
+      phone,
+    })
+    .eq("id", id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  // RLS 下没有权限的更新不会报错，只是更新了 0 行
+  // 所以读回记录，确认更新确实生效
+  const saved = await getUserById(id);
+
+  if (
+    !saved ||
+    saved.name !== data.name ||
+    saved.phone !== phone
+  ) {
+    throw new Error("用户不存在或无权修改");
   }
 }

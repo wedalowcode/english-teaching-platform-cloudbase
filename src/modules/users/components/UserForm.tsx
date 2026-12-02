@@ -12,6 +12,7 @@ import FormGrid from "@/components/common/form/FormGrid";
 import FormInput from "@/components/common/form/FormInput";
 
 import {
+  userEditSchema,
   userFormSchema,
   type UserFormValues,
 } from "@/modules/users/schema";
@@ -19,6 +20,7 @@ import {
 type UserFormProps = {
   defaultValues?: Partial<UserFormValues>;
   submitText?: string;
+  emailDisabled?: boolean;
   onSubmit: (
     values: UserFormValues,
     form: UseFormReturn<UserFormValues>
@@ -29,11 +31,15 @@ type UserFormProps = {
 export default function UserForm({
   defaultValues,
   submitText,
+  emailDisabled = false,
   onSubmit,
   onCancel,
 }: UserFormProps) {
   const form = useForm<UserFormValues>({
-    resolver: zodResolver(userFormSchema),
+    // 邮箱只读时，邮箱不参与校验
+    resolver: zodResolver(
+      emailDisabled ? userEditSchema : userFormSchema
+    ),
     defaultValues: {
       name: "",
       email: "",
@@ -68,6 +74,7 @@ export default function UserForm({
           required
           placeholder="请输入邮箱"
           autoComplete="off"
+          disabled={emailDisabled}
         />
 
         <FormInput

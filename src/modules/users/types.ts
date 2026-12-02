@@ -20,3 +20,9 @@ export type UserListResult = {
   items: UserListItem[];
   total: number;
 };
+
+// 用户详情及编辑页面使用
+export type UserDetail = Pick<
+  UserListItem,
+  "id" | "name" | "email" | "phone"
+>;

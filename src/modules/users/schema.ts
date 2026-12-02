@@ -46,3 +46,23 @@ export const userFormSchema = z.object({
 
 // 从 Zod Schema 推导表单数据类型
 export type UserFormValues = z.infer<typeof userFormSchema>;
+
+// 用户 ID 校验
+// 地址栏里的参数不可信，查询数据库前先校验格式
+export const userIdSchema = z.uuid();
+
+// 用户编辑表单校验
+// 邮箱在编辑时只读，不参与格式校验
+export const userEditSchema = userFormSchema.extend({
+  email: z.string(),
+});
+
+// 用户资料更新只允许修改姓名和手机号
+export const userUpdateSchema = userFormSchema.pick({
+  name: true,
+  phone: true,
+});
+
+export type UserUpdateValues = z.infer<
+  typeof userUpdateSchema
+>;
