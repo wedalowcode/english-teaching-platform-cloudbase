@@ -1,7 +1,4 @@
-import {
-  useEffect,
-  useState,
-} from "react";
+import { useEffect, useState } from "react";
 
 import { toast } from "sonner";
 
@@ -19,9 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import DataTable, {
-  type DataTableColumn,
-} from "@/components/common/DataTable";
+import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
 
 import { getUserList } from "@/modules/users/service";
 
@@ -31,11 +26,11 @@ import {
   BUSINESS_USER_STATUS,
   type BusinessUserStatus,
 } from "@/lib/business-user";
+import { useNavigate } from "react-router";
 
-const statusLabels: Record<
-  BusinessUserStatus,
-  string
-> = {
+import { Plus } from "lucide-react";
+
+const statusLabels: Record<BusinessUserStatus, string> = {
   pending: "待开通",
   active: "正常",
   disabled: "已禁用",
@@ -86,21 +81,19 @@ const columns: DataTableColumn<UserListItem>[] = [
     key: "created_at",
     title: "创建时间",
     width: "180px",
-    render: (row) =>
-      new Date(row.created_at).toLocaleString(),
+    render: (row) => new Date(row.created_at).toLocaleString(),
   },
 ];
-
 export default function UserListPage() {
+  const navigate = useNavigate();
+
   const [keyword, setKeyword] = useState("");
 
   const [status, setStatus] = useState("all");
 
-  const [searchKeyword, setSearchKeyword] =
-    useState("");
+  const [searchKeyword, setSearchKeyword] = useState("");
 
-  const [searchStatus, setSearchStatus] =
-    useState("all");
+  const [searchStatus, setSearchStatus] = useState("all");
 
   const [data, setData] = useState<UserListItem[]>([]);
 
@@ -134,9 +127,7 @@ export default function UserListPage() {
         if (cancelled) return;
 
         toast.error(
-          error instanceof Error
-            ? error.message
-            : "用户列表加载失败"
+          error instanceof Error ? error.message : "用户列表加载失败",
         );
       } finally {
         if (!cancelled) {
@@ -169,16 +160,14 @@ export default function UserListPage() {
   function handleCopyEmail(email: string) {
     void navigator.clipboard.writeText(email).then(
       () => toast.success("邮箱已复制"),
-      () => toast.error("复制失败，请检查浏览器权限")
+      () => toast.error("复制失败，请检查浏览器权限"),
     );
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">
-          用户管理
-        </h2>
+        <h2 className="text-2xl font-bold tracking-tight">用户管理</h2>
 
         <p className="text-sm text-muted-foreground">
           管理平台业务用户和账号状态
@@ -190,9 +179,7 @@ export default function UserListPage() {
           placeholder="搜索姓名、邮箱或手机号"
           className="w-full md:w-72"
           value={keyword}
-          onChange={(event) =>
-            setKeyword(event.target.value)
-          }
+          onChange={(event) => setKeyword(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               handleSearch();
@@ -203,9 +190,7 @@ export default function UserListPage() {
         <Select
           value={status}
           items={statusOptions}
-          onValueChange={(value) =>
-            setStatus(value ?? "all")
-          }
+          onValueChange={(value) => setStatus(value ?? "all")}
         >
           <SelectTrigger className="w-36">
             <SelectValue placeholder="用户状态" />
@@ -213,28 +198,26 @@ export default function UserListPage() {
 
           <SelectContent>
             {statusOptions.map((option) => (
-              <SelectItem
-                key={option.value}
-                value={option.value}
-              >
+              <SelectItem key={option.value} value={option.value}>
                 {option.label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
 
-        <Button onClick={handleSearch}>
-          查询
-        </Button>
+        <Button onClick={handleSearch}>查询</Button>
 
-        <Button
-          variant="outline"
-          onClick={handleReset}
-        >
+        <Button variant="outline" onClick={handleReset}>
           重置
         </Button>
       </div>
-
+      {/* 全局操作区域 */}
+      <div className="flex justify-end">
+        <Button onClick={() => navigate("/admin/users/new")}>
+          <Plus />
+          新增用户
+        </Button>
+      </div>
       <DataTable
         columns={columns}
         data={data}

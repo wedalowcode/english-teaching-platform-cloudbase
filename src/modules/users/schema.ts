@@ -18,5 +18,31 @@ export const userListQuerySchema = z.object({
   pageSize: z.number().int().min(1).max(100).default(10),
 });
 
-// 下一篇新增、编辑用户时，在这里继续追加表单的校验规则：
-// export const userFormSchema = z.object({ ... });
+// 用户表单校验（新增和下一篇的编辑共用）
+export const userFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "请输入姓名")
+    .max(100, "姓名不能超过100个字符"),
+
+  email: z
+    .string()
+    .trim()
+    .min(1, "请输入邮箱")
+    .max(255, "邮箱不能超过255个字符")
+    .pipe(z.email("请输入正确的邮箱地址")),
+
+  phone: z
+    .string()
+    .trim()
+    .refine(
+      (value) =>
+        value === "" ||
+        /^[0-9+()\-\s]{6,30}$/.test(value),
+      "请输入正确的手机号"
+    ),
+});
+
+// 从 Zod Schema 推导表单数据类型
+export type UserFormValues = z.infer<typeof userFormSchema>;

@@ -12,6 +12,8 @@ import RegisterPage from "@/pages/auth/RegisterPage";
 
 import UserListPage from "@/pages/admin/users/UserListPage";
 
+import UserCreatePage from "@/pages/admin/users/UserCreatePage";
+
 import { GuestOnly, RequireAuth } from "@/components/auth/AuthGuard";
 
 export default function App() {
@@ -31,6 +33,7 @@ export default function App() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="users" element={<UserListPage />} />
+          <Route path="users/new" element={<UserCreatePage />} />
           <Route
             path="customers"
             element={

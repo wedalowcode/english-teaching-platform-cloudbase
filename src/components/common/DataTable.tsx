@@ -47,74 +47,72 @@ export default function DataTable<T>({
 }: DataTableProps<T>) {
   return (
     <div className="overflow-hidden rounded-lg border">
-      <div className="w-full overflow-x-auto">
-        <Table className="min-w-max">
-          <TableHeader>
-            <TableRow>
-              {columns.map((column) => (
-                <TableHead
-                  key={String(column.key)}
-                  style={{
-                    width: column.width,
-                  }}
-                  className="whitespace-nowrap"
-                >
-                  {column.title}
-                </TableHead>
-              ))}
+      <Table className="min-w-max">
+        <TableHeader>
+          <TableRow>
+            {columns.map((column) => (
+              <TableHead
+                key={String(column.key)}
+                style={{
+                  width: column.width,
+                }}
+                className="whitespace-nowrap"
+              >
+                {column.title}
+              </TableHead>
+            ))}
 
-              {actions && (
-                <TableHead className="sticky right-0 z-20 w-32 bg-background text-center shadow-[-4px_0_8px_-6px_rgba(0,0,0,0.3)]">
-                  操作
-                </TableHead>
-              )}
-            </TableRow>
-          </TableHeader>
-
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length + (actions ? 1 : 0)}
-                  className="h-24 text-center text-muted-foreground"
-                >
-                  正在加载...
-                </TableCell>
-              </TableRow>
-            ) : data.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length + (actions ? 1 : 0)}
-                  className="h-24 text-center text-muted-foreground"
-                >
-                  {emptyText}
-                </TableCell>
-              </TableRow>
-            ) : (
-              data.map((row) => (
-                <TableRow key={rowKey(row)}>
-                  {columns.map((column) => (
-                    <TableCell
-                      key={String(column.key)}
-                      className="whitespace-nowrap"
-                    >
-                      {column.render
-                        ? column.render(row)
-                        : String(row[column.key] ?? "-")}
-                    </TableCell>
-                  ))}
-
-                  {actions && (
-                    <TableCell className="sticky right-0 z-10 bg-background text-center shadow-[-4px_0_8px_-6px_rgba(0,0,0,0.3)]">
-                      {actions(row)}
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))
+            {actions && (
+              <TableHead className="sticky right-0 z-20 w-32 bg-background text-center shadow-[-4px_0_8px_-6px_rgba(0,0,0,0.3)]">
+                操作
+              </TableHead>
             )}
-          </TableBody>
-        </Table>
-      </div>
+          </TableRow>
+        </TableHeader>
+
+        <TableBody>
+          {loading ? (
+            <TableRow>
+              <TableCell
+                colSpan={columns.length + (actions ? 1 : 0)}
+                className="h-24 text-center text-muted-foreground"
+              >
+                正在加载...
+              </TableCell>
+            </TableRow>
+          ) : data.length === 0 ? (
+            <TableRow>
+              <TableCell
+                colSpan={columns.length + (actions ? 1 : 0)}
+                className="h-24 text-center text-muted-foreground"
+              >
+                {emptyText}
+              </TableCell>
+            </TableRow>
+          ) : (
+            data.map((row) => (
+              <TableRow key={rowKey(row)}>
+                {columns.map((column) => (
+                  <TableCell
+                    key={String(column.key)}
+                    className="whitespace-nowrap"
+                  >
+                    {column.render
+                      ? column.render(row)
+                      : String(row[column.key] ?? "-")}
+                  </TableCell>
+                ))}
+
+                {actions && (
+                  <TableCell className="sticky right-0 z-10 bg-background text-center shadow-[-4px_0_8px_-6px_rgba(0,0,0,0.3)]">
+                    {actions(row)}
+                  </TableCell>
+                )}
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
 
       <Pagination
         page={page}
