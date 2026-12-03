@@ -26,3 +26,11 @@ export type UserDetail = Pick<
   UserListItem,
   "id" | "name" | "email" | "phone"
 >;
+
+export type UserStatusAction = "enable" | "disable";
+
+export type ChangeUserStatusResult = {
+  success: boolean;
+  status: BusinessUserStatus;
+  message: string;
+};

@@ -14,7 +14,7 @@ export default function AdminLayout() {
     <SidebarProvider>
       <AppSidebar />
 
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Header />
 
         <main className="flex flex-1 flex-col gap-6 p-6">

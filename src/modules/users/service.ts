@@ -10,10 +10,12 @@ import {
 } from "./schema";
 
 import type {
+  ChangeUserStatusResult,
   UserDetail,
   UserListItem,
   UserListParams,
   UserListResult,
+  UserStatusAction,
 } from "./types";
 
 export async function getUserList(
@@ -182,4 +184,36 @@ export async function updateUser(
   ) {
     throw new Error("用户不存在或无权修改");
   }
+}
+
+/**
+ * 启用或禁用用户
+ */
+export async function changeUserStatus(
+  id: string,
+  action: UserStatusAction
+): Promise<ChangeUserStatusResult> {
+  // 校验用户 ID
+  const userId = userIdSchema.parse(id);
+
+  // 调用 CloudBase 云函数
+  const response = await cloudbase.callFunction({
+    name: "adminUserStatus",
+    data: {
+      userId,
+      action,
+    },
+  });
+
+  const result = response.result as
+    | ChangeUserStatusResult
+    | undefined;
+
+  if (!result?.success) {
+    throw new Error(
+      result?.message || "用户状态操作失败"
+    );
+  }
+
+  return result;
 }

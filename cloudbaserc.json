@@ -1,0 +1,16 @@
+{
+  "envId": "useless-hedgehog-d8euofo0dfa1ff2",
+  "functionRoot": "./cloudfunctions",
+  "functions": [
+    {
+      "name": "adminUserStatus",
+      "runtime": "Nodejs20.19",
+      "timeout": 20,
+      "memorySize": 256,
+      "installDependency": true,
+      "envVariables": {
+        "CLOUDBASE_ENV_ID": "useless-hedgehog-d8euofo0dfa1ff2"
+      }
+    }
+  ]
+}
