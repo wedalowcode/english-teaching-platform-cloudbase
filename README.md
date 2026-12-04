@@ -1,75 +1,259 @@
-# React + TypeScript + Vite
+# 英语教学管理平台（CloudBase 版）
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+一个面向在线英语一对一教学业务的管理平台，基于 React、TypeScript 和腾讯云开发 CloudBase 构建。
 
-Currently, two official plugins are available:
+项目以真实教培业务为背景，从用户管理、角色权限、客户管理、代理管理到学员、教师和课程管理，逐步实现教学业务的数字化管理。
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+本项目同时也是一个完整的 AI 辅助全栈开发实战项目。通过真实业务场景，逐步学习前端开发、数据库设计、身份认证、权限控制、云函数和项目部署。
 
-## React Compiler
+## 一、项目介绍
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+传统的小型教培机构往往依赖 Excel、微信群和人工沟通来管理业务：
 
-## Expanding the ESLint configuration
+- 客户信息分散，跟进过程难以追踪。
+- 代理招生和客户转化缺乏统一管理。
+- 学员资料、课程安排和课时消耗相互割裂。
+- 教师授课记录和课酬结算依赖人工统计。
+- 家长、教师、代理和教务之间缺乏统一的数据协作平台。
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+本项目围绕这些实际业务问题，逐步构建一套完整的英语教学管理系统。
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### 核心业务场景
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+                    英语教学管理平台
+                           │
+          ┌────────────────┼────────────────┐
+          │                │                │
+       管理后台          教师端            家长端
+          │                │                │
+      用户管理          授课管理          学员信息
+      角色权限          课程记录          课时记录
+      客户管理          教学反馈          学习报告
+      代理管理          课时统计          课程消耗
+      教务管理          个人资料          学习复习
+          │                │                │
+          └────────────────┼────────────────┘
+                           │
+                       CloudBase
+                           │
+              ┌────────────┼────────────┐
+              │            │            │
+           PostgreSQL    Auth        云函数
+              │            │            │
+           业务数据      身份认证      管理操作
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+项目按照实际业务需求逐步开发，不以简单的增删改查为最终目标，而是关注业务流程、数据模型和系统权限之间的关系。
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 二、技术架构
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### 前端技术
 
+| 技术 | 用途 |
+|---|---|
+| React 19 | 前端组件化开发 |
+| TypeScript | 类型检查与代码约束 |
+| Vite 8 | 前端开发与构建工具 |
+| React Router 8 | 页面路由管理 |
+| Tailwind CSS 4 | 页面样式 |
+| shadcn/ui | UI 组件体系 |
+| Base UI | 底层交互组件 |
+| React Hook Form | 表单管理 |
+| Zod | 数据校验 |
+
+### 后端与云服务
+
+| 技术 | 用途 |
+|---|---|
+| CloudBase | 云开发基础设施 |
+| CloudBase PostgreSQL | 关系型业务数据库 |
+| CloudBase Auth | 用户身份认证 |
+| CloudBase 云函数 | 高权限服务端业务操作 |
+| SQL Migrations | 数据库结构版本管理 |
+
+### 开发工具
+
+- Node.js
+- pnpm
+- Git
+- AI 辅助编程工具
+
+## 三、项目结构
+
+```text
+english-teaching-platform-cloudbase/
+├── cloudbase/
+│   └── migrations/             # 数据库迁移文件
+│
+├── cloudfunctions/
+│   └── adminUser/               # 管理员用户操作云函数
+│
+├── src/
+│   ├── components/
+│   │   ├── common/              # 通用业务组件
+│   │   ├── layout/              # 页面布局组件
+│   │   └── ui/                  # 基础 UI 组件
+│   │
+│   ├── lib/                     # 公共工具与服务
+│   │
+│   ├── modules/                 # 业务模块
+│   │   └── users/               # 用户管理模块
+│   │
+│   └── pages/
+│       └── admin/
+│           └── users/           # 管理后台用户页面
+│
+├── 教程/                        # 配套开发教程
+│
+├── package.json
+├── pnpm-lock.yaml
+├── tsconfig.json
+├── vite.config.ts
+└── README.md
 ```
+
+项目采用按业务模块组织代码的方式，将页面、业务逻辑、公共组件和基础设施分开管理，避免所有代码堆积在页面文件中。
+
+## 四、当前开发进度
+
+项目采用迭代开发方式，按照实际业务需求逐步完善。
+
+| 阶段 | 开发内容 | 状态 |
+|---|---|---|
+| 基础架构 | 项目初始化、技术选型、基础布局 | 已完成 |
+| 用户体系 | 用户管理、身份关联、角色权限基础 | 持续完善 |
+| 用户管理 | 用户列表、状态管理、密码重置 | 已实现 |
+| 操作体验 | 用户操作菜单、确认弹窗、通用交互组件 | 已实现 |
+| 客户管理 | 客户资料、客户跟进 | 后续迭代 |
+| 代理管理 | 代理等级、代理转化 | 后续迭代 |
+| 教务管理 | 学员建档、课程管理 | 后续迭代 |
+| 教师管理 | 教师资料、授课记录、课酬结算 | 后续迭代 |
+| 家长端 | 学员信息、学习报告、课时查询 | 后续迭代 |
+
+> 项目正在持续开发，以上进度以仓库实际代码为准。
+
+## 五、核心设计原则
+
+### 1. 业务数据与身份认证分离
+
+系统使用 CloudBase Auth 管理用户身份认证，使用 PostgreSQL 保存业务用户资料。
+
+业务用户表通过 `auth_user_id` 与认证账号建立关联。
+
+两者职责不同：
+
+- Auth 负责用户登录、身份认证和认证账号状态。
+- PostgreSQL 负责业务资料、用户角色和业务状态。
+
+这样可以避免将认证信息和业务信息混在同一张表中。
+
+### 2. 前后端权限边界清晰
+
+普通业务操作优先使用前端 SDK 和数据库权限规则完成。
+
+涉及管理员身份验证、认证账号状态修改、密码重置等高权限操作，通过云函数在服务端执行。
+
+不能仅依靠前端隐藏按钮来实现权限控制，真正的权限判断必须在可信任的服务端或数据库安全规则中完成。
+
+### 3. 数据库结构采用迁移管理
+
+数据库结构变更通过 SQL Migration 管理。
+
+每一次结构调整都有对应的迁移文件，便于追踪数据库变化，也方便不同环境保持一致。
+
+### 4. 面向真实业务持续迭代
+
+项目不是为了展示某个技术框架而开发，而是以实际教培业务为基础。
+
+每个功能都需要考虑：
+
+- 业务流程是否完整。
+- 数据模型是否合理。
+- 用户之间的权限边界是否清晰。
+- 后续业务扩展是否方便。
+- 异常情况是否得到妥善处理。
+
+## 六、本地开发
+
+### 环境要求
+
+- Node.js：建议使用 Node.js 20 或更高版本。
+- pnpm：使用 pnpm 管理依赖。
+- CloudBase：需要准备对应的云开发环境。
+
+### 1. 克隆项目
+
+```bash
+git clone https://github.com/wedalowcode/english-teaching-platform-cloudbase.git
+
+cd english-teaching-platform-cloudbase
+```
+
+### 2. 安装依赖
+
+```bash
+pnpm install
+```
+
+### 3. 配置环境变量
+
+根据项目实际的 CloudBase 环境配置，创建本地环境变量文件。
+
+例如：
+
+```env
+VITE_TCB_ENV_ID=你的CloudBase环境ID
+```
+
+注意：这里只配置允许在浏览器端公开使用的环境标识，不要将云函数管理员密钥、数据库密码等服务端凭证放进 `VITE_` 环境变量。
+
+具体变量名称及 SDK 初始化方式，以项目当前代码为准。
+
+### 4. 启动开发服务器
+
+```bash
+pnpm dev
+```
+
+启动成功后，根据终端输出访问本地开发地址。
+
+### 5. 构建项目
+
+```bash
+pnpm build
+```
+
+## 七、配套教程
+
+本项目配套提供从零开始的开发教程。
+
+教程不仅介绍如何完成一个功能，还会解释功能背后的技术原理，例如：
+
+- React 组件与状态管理。
+- TypeScript 类型定义。
+- 表单校验与数据提交。
+- 身份认证与业务用户关联。
+- 数据库表结构设计。
+- 云函数与服务端权限控制。
+- 用户操作日志与异常处理。
+- 组件封装与交互体验优化。
+
+**教程目录：**
+
+[查看仓库中的教程目录](./教程/)
+
+教程与代码同步迭代，以仓库最新代码为准。
+
+## 八、项目地址
+
+- GitHub：<https://github.com/wedalowcode/english-teaching-platform-cloudbase>
+
+欢迎关注项目，交流技术实现与业务设计。
+
+## 九、项目说明
+
+本项目是一个持续迭代的学习与实践项目，部分功能尚在开发中。
+
+项目中的技术方案和业务设计会根据实际需求不断调整，欢迎提出建议和交流。
+
