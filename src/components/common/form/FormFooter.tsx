@@ -4,13 +4,17 @@ import { Button } from "@/components/ui/button";
 
 type FormFooterProps = {
   submitting?: boolean;
+  submitDisabled?: boolean;
   submitText?: string;
+  submittingText?: string;
   onCancel?: () => void;
 };
 
 export default function FormFooter({
   submitting = false,
+  submitDisabled = false,
   submitText = "保存",
+  submittingText = "正在保存...",
   onCancel,
 }: FormFooterProps) {
   return (
@@ -26,10 +30,13 @@ export default function FormFooter({
         </Button>
       )}
 
-      <Button type="submit" disabled={submitting}>
+      <Button
+        type="submit"
+        disabled={submitting || submitDisabled}
+      >
         <Save />
 
-        {submitting ? "正在保存..." : submitText}
+        {submitting ? submittingText : submitText}
       </Button>
     </div>
   );

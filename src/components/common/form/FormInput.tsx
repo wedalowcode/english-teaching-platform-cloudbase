@@ -27,6 +27,7 @@ type FormInputProps<T extends FieldValues> = {
   required?: boolean;
   disabled?: boolean;
   className?: string;
+  onValueChange?: (value: string) => void;
 };
 
 export default function FormInput<T extends FieldValues>({
@@ -40,6 +41,7 @@ export default function FormInput<T extends FieldValues>({
   required = false,
   disabled = false,
   className,
+  onValueChange,
 }: FormInputProps<T>) {
   return (
     <Controller
@@ -65,6 +67,10 @@ export default function FormInput<T extends FieldValues>({
             id={name}
             type={type}
             value={(field.value as string | undefined) ?? ""}
+            onChange={(event) => {
+              field.onChange(event);
+              onValueChange?.(event.target.value);
+            }}
             placeholder={placeholder}
             autoComplete={autoComplete}
             disabled={disabled}

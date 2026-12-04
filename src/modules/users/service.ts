@@ -1,6 +1,7 @@
 import { cloudbase } from "@/lib/cloudbase";
 
 import {
+  passwordSchema,
   userFormSchema,
   userIdSchema,
   userListQuerySchema,
@@ -10,7 +11,7 @@ import {
 } from "./schema";
 
 import type {
-  ChangeUserStatusResult,
+  AdminUserActionResult,
   UserDetail,
   UserListItem,
   UserListParams,
@@ -186,34 +187,62 @@ export async function updateUser(
   }
 }
 
+
+// 调用管理员操作云函数
+async function callAdminUser(data: {
+  action: UserStatusAction | "reset_password";
+  userId: string;
+  password?: string;
+}): Promise<AdminUserActionResult> {
+  const response = await cloudbase.callFunction({
+    name: "adminUser",
+    data,
+  });
+
+  const result = response.result as
+    | AdminUserActionResult
+    | undefined;
+
+  if (!result?.success) {
+    throw new Error(result?.message || "操作失败");
+  }
+
+  return result;
+}
+
 /**
  * 启用或禁用用户
  */
 export async function changeUserStatus(
   id: string,
   action: UserStatusAction
-): Promise<ChangeUserStatusResult> {
-  // 校验用户 ID
+): Promise<AdminUserActionResult> {
   const userId = userIdSchema.parse(id);
 
-  // 调用 CloudBase 云函数
-  const response = await cloudbase.callFunction({
-    name: "adminUserStatus",
-    data: {
-      userId,
-      action,
-    },
-  });
+  return callAdminUser({ action, userId });
+}
 
-  const result = response.result as
-    | ChangeUserStatusResult
-    | undefined;
+/**
+ * 管理员重置用户密码
+ */
+export async function resetUserPassword(
+  id: string,
+  password: string
+): Promise<AdminUserActionResult> {
+  const userId = userIdSchema.parse(id);
 
-  if (!result?.success) {
+  // Service 层再次校验密码
+  const parsed = passwordSchema.safeParse(password);
+
+  if (!parsed.success) {
     throw new Error(
-      result?.message || "用户状态操作失败"
+      parsed.error.issues[0]?.message ?? "密码不符合规则"
     );
   }
 
-  return result;
+  return callAdminUser({
+    action: "reset_password",
+    userId,
+    password: parsed.data,
+  });
 }

@@ -3,7 +3,7 @@
   "functionRoot": "./cloudfunctions",
   "functions": [
     {
-      "name": "adminUserStatus",
+      "name": "adminUser",
       "runtime": "Nodejs20.19",
       "timeout": 20,
       "memorySize": 256,

@@ -66,3 +66,42 @@ export const userUpdateSchema = userFormSchema.pick({
 export type UserUpdateValues = z.infer<
   typeof userUpdateSchema
 >;
+
+// 密码规则
+// 长度 8～32 位、四类字符至少包含三类：来自 CloudBase 官方文档
+// 不能包含空白字符：本项目的约束
+// 必须和云函数 adminUser 中的 validatePassword 保持一致
+const PASSWORD_CATEGORY_PATTERNS = [
+  /[a-z]/,
+  /[A-Z]/,
+  /[0-9]/,
+  /[^A-Za-z0-9\s]/,
+];
+
+export const passwordSchema = z
+  .string()
+  .min(8, "密码长度必须在8～32位之间")
+  .max(32, "密码长度必须在8～32位之间")
+  .refine((value) => !/\s/.test(value), "密码不能包含空白字符")
+  .refine(
+    (value) =>
+      PASSWORD_CATEGORY_PATTERNS.filter((pattern) =>
+        pattern.test(value)
+      ).length >= 3,
+    "密码至少包含大写字母、小写字母、数字、特殊字符中的三类"
+  );
+
+// 重置密码表单：新密码 + 确认密码
+export const resetPasswordSchema = z
+  .object({
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, "请再次输入新密码"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "两次输入的密码不一致",
+  });
+
+export type ResetPasswordValues = z.infer<
+  typeof resetPasswordSchema
+>;

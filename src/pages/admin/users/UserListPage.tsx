@@ -18,9 +18,11 @@ import {
 
 import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
 
-import { changeUserStatus, getUserList } from "@/modules/users/service";
+import { getUserList } from "@/modules/users/service";
 
-import type { UserListItem, UserStatusAction } from "@/modules/users/types";
+import type { UserListItem } from "@/modules/users/types";
+
+import UserRowActions from "@/modules/users/components/UserRowActions";
 
 import {
   BUSINESS_USER_STATUS,
@@ -28,9 +30,7 @@ import {
 } from "@/lib/business-user";
 import { useNavigate } from "react-router";
 
-import { Ban, CheckCircle2, Pencil, Plus } from "lucide-react";
-
-import ConfirmDialog from "@/components/common/ConfirmDialog";
+import { Plus } from "lucide-react";
 
 const statusLabels: Record<BusinessUserStatus, string> = {
   pending: "待开通",
@@ -107,15 +107,6 @@ export default function UserListPage() {
 
   const [loading, setLoading] = useState(false);
 
-  // 等待确认的状态操作
-  const [pendingAction, setPendingAction] = useState<{
-    user: UserListItem;
-    action: UserStatusAction;
-  } | null>(null);
-
-  // 当前正在执行状态操作的用户 ID
-  const [changingUserId, setChangingUserId] = useState<string | null>(null);
-
   // 操作完成后通过改变该值重新加载列表
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -163,56 +154,13 @@ export default function UserListPage() {
     setSearchStatus(status);
   }
 
-  function handleReset() {
+  function handleClearFilters() {
     setKeyword("");
     setStatus("all");
     setPage(1);
     setSearchKeyword("");
     setSearchStatus("all");
   }
-
-  function handleCopyEmail(email: string) {
-    void navigator.clipboard.writeText(email).then(
-      () => toast.success("邮箱已复制"),
-      () => toast.error("复制失败，请检查浏览器权限"),
-    );
-  }
-
-  // 点击启用或禁用，先打开确认对话框
-  function requestChangeStatus(user: UserListItem, action: UserStatusAction) {
-    setPendingAction({ user, action });
-  }
-
-  // 确认之后执行
-  async function handleConfirmChange() {
-    if (!pendingAction) return;
-
-    const { user, action } = pendingAction;
-
-    setChangingUserId(user.id);
-
-    try {
-      const result = await changeUserStatus(user.id, action);
-
-      toast.success(result.message);
-
-      // 操作成功后重新加载列表
-      setRefreshKey((value) => value + 1);
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : action === "disable"
-            ? "禁用用户失败"
-            : "启用用户失败",
-      );
-    } finally {
-      setChangingUserId(null);
-      setPendingAction(null);
-    }
-  }
-
-  const isDisableAction = pendingAction?.action === "disable";
 
   return (
     <div className="space-y-6">
@@ -257,7 +205,7 @@ export default function UserListPage() {
 
         <Button onClick={handleSearch}>查询</Button>
 
-        <Button variant="outline" onClick={handleReset}>
+        <Button variant="outline" onClick={handleClearFilters}>
           重置
         </Button>
       </div>
@@ -282,77 +230,12 @@ export default function UserListPage() {
           setPage(1);
         }}
         actions={(row) => (
-          <div className="flex items-center justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate(`/admin/users/${row.id}/edit`)}
-            >
-              <Pencil />
-              编辑
-            </Button>
-
-            {row.status === BUSINESS_USER_STATUS.ACTIVE && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={changingUserId !== null}
-                onClick={() => requestChangeStatus(row, "disable")}
-              >
-                <Ban />
-                {changingUserId === row.id ? "处理中..." : "禁用"}
-              </Button>
-            )}
-
-            {row.status === BUSINESS_USER_STATUS.DISABLED && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={changingUserId !== null}
-                onClick={() => requestChangeStatus(row, "enable")}
-              >
-                <CheckCircle2 />
-                {changingUserId === row.id ? "处理中..." : "启用"}
-              </Button>
-            )}
-
-            {row.status === BUSINESS_USER_STATUS.PENDING && (
-              <span className="px-2 text-xs text-muted-foreground">
-                等待账号绑定
-              </span>
-            )}
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => handleCopyEmail(row.email)}
-            >
-              复制邮箱
-            </Button>
-          </div>
+          <UserRowActions
+            user={row}
+            onChanged={() => setRefreshKey((value) => value + 1)}
+          />
         )}
       />
-      <ConfirmDialog
-  open={pendingAction !== null}
-  title={isDisableAction ? "禁用用户" : "启用用户"}
-  description={
-    pendingAction
-      ? isDisableAction
-        ? `确定要禁用用户「${pendingAction.user.name}」吗？禁用后，该用户将无法登录英语教学平台。`
-        : `确定要启用用户「${pendingAction.user.name}」吗？启用后，该用户可以重新登录英语教学平台。`
-      : ""
-  }
-  confirmText={isDisableAction ? "确认禁用" : "确认启用"}
-  destructive={isDisableAction}
-  loading={changingUserId !== null}
-  onOpenChange={(open) => {
-    // 操作执行期间，不允许关闭对话框
-    if (!open && changingUserId === null) {
-      setPendingAction(null);
-    }
-  }}
-  onConfirm={() => void handleConfirmChange()}
-/>
     </div>
   );
 }

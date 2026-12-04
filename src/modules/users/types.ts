@@ -29,8 +29,7 @@ export type UserDetail = Pick<
 
 export type UserStatusAction = "enable" | "disable";
 
-export type ChangeUserStatusResult = {
+export type AdminUserActionResult = {
   success: boolean;
-  status: BusinessUserStatus;
   message: string;
 };

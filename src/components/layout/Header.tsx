@@ -2,6 +2,8 @@ import { useNavigate } from "react-router";
 
 import { useAuth } from "@/contexts/AuthContext";
 
+import { useBusinessUser } from "@/contexts/BusinessUserContext";
+
 import { Bell, LogOut, Search } from "lucide-react";
 
 import { useLocation } from "react-router";
@@ -42,11 +44,14 @@ export default function Header() {
 
   const { user, signOut } = useAuth();
 
+  const { businessUser } = useBusinessUser();
+
   const navigate = useNavigate();
 
-  const displayName = user?.email ?? "已登录用户";
+  const displayName =
+    businessUser?.name ?? user?.email ?? "已登录用户";
 
-  const avatarText = user?.email?.charAt(0).toUpperCase() ?? "U";
+  const avatarText = displayName.charAt(0).toUpperCase();
 
   async function handleLogout() {
     try {
