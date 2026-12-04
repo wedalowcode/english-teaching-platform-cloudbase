@@ -8,6 +8,8 @@ import FormFooter from "@/components/common/form/FormFooter";
 
 import FormInput from "@/components/common/form/FormInput";
 
+import type { RefObject } from "react";
+
 import {
   Dialog,
   DialogContent,
@@ -24,6 +26,8 @@ import {
 type ResetPasswordDialogProps = {
   open: boolean;
   userName: string;
+  // 弹窗关闭后，焦点返回到这个元素
+  finalFocus?: RefObject<HTMLElement | null>;
   onOpenChange: (open: boolean) => void;
   // 提交新密码。失败时由调用方提示，并且保持弹窗打开
   onSubmit: (password: string) => Promise<void>;
@@ -32,6 +36,7 @@ type ResetPasswordDialogProps = {
 export default function ResetPasswordDialog({
   open,
   userName,
+  finalFocus = null,
   onOpenChange,
   onSubmit,
 }: ResetPasswordDialogProps) {
@@ -57,7 +62,7 @@ export default function ResetPasswordDialog({
         }
       }}
     >
-      <DialogContent>
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>重置用户密码</DialogTitle>
 

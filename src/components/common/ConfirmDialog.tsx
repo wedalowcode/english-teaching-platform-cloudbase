@@ -1,5 +1,7 @@
 import { Button } from "@/components/ui/button";
 
+import type { RefObject } from "react";
+
 import {
   AlertDialog,
   AlertDialogContent,
@@ -16,6 +18,8 @@ type ConfirmDialogProps = {
   confirmText?: string;
   destructive?: boolean;
   loading?: boolean;
+    // 弹窗关闭后，焦点返回到这个元素
+  finalFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
 };
@@ -27,12 +31,13 @@ export default function ConfirmDialog({
   confirmText = "确定",
   destructive = false,
   loading = false,
+  finalFocus = null,
   onConfirm,
   onOpenChange,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
 

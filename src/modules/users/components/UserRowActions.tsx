@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useNavigate } from "react-router";
 
@@ -7,11 +7,14 @@ import { toast } from "sonner";
 import {
   Ban,
   CheckCircle2,
+  Copy,
   KeyRound,
   Pencil,
 } from "lucide-react";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog";
+
+import RowActionsMenu from "@/components/common/RowActionsMenu";
 
 import { Button } from "@/components/ui/button";
 
@@ -41,6 +44,9 @@ export default function UserRowActions({
 }: UserRowActionsProps) {
   const navigate = useNavigate();
 
+  // 菜单触发按钮的引用，弹窗关闭后把焦点还给它
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+
   // 等待确认的状态操作
   const [statusAction, setStatusAction] =
     useState<UserStatusAction | null>(null);
@@ -56,6 +62,7 @@ export default function UserRowActions({
   const isPending =
     user.status === BUSINESS_USER_STATUS.PENDING;
 
+  // 启用或禁用用户
   async function handleConfirmStatus() {
     if (!statusAction) return;
 
@@ -82,6 +89,7 @@ export default function UserRowActions({
     }
   }
 
+  // 重置用户密码
   async function handleResetPassword(password: string) {
     try {
       const result = await resetUserPassword(
@@ -91,7 +99,7 @@ export default function UserRowActions({
 
       toast.success(result.message);
 
-      // 成功后关闭弹窗；失败时保持打开，管理员可以重新提交
+      // 成功后关闭弹窗
       setResetOpen(false);
     } catch (error) {
       toast.error(
@@ -102,6 +110,7 @@ export default function UserRowActions({
     }
   }
 
+  // 复制用户邮箱
   function handleCopyEmail() {
     void navigator.clipboard.writeText(user.email).then(
       () => toast.success("邮箱已复制"),
@@ -112,6 +121,7 @@ export default function UserRowActions({
   return (
     <>
       <div className="flex items-center justify-end gap-1">
+        {/* 高频操作：编辑，始终显示 */}
         <Button
           variant="ghost"
           size="sm"
@@ -123,55 +133,52 @@ export default function UserRowActions({
           编辑
         </Button>
 
-        {user.status === BUSINESS_USER_STATUS.ACTIVE && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={changing}
-            onClick={() => setStatusAction("disable")}
-          >
-            <Ban />
-            {changing ? "处理中..." : "禁用"}
-          </Button>
-        )}
-
-        {user.status === BUSINESS_USER_STATUS.DISABLED && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={changing}
-            onClick={() => setStatusAction("enable")}
-          >
-            <CheckCircle2 />
-            {changing ? "处理中..." : "启用"}
-          </Button>
-        )}
-
-        {isPending ? (
-          <span className="px-2 text-xs text-muted-foreground">
-            等待账号绑定
-          </span>
-        ) : (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={changing}
-            onClick={() => setResetOpen(true)}
-          >
-            <KeyRound />
-            重置密码
-          </Button>
-        )}
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleCopyEmail}
-        >
-          复制邮箱
-        </Button>
+        {/* 其余操作：统一收纳到更多菜单 */}
+        <RowActionsMenu
+          triggerRef={menuTriggerRef}
+          disabled={changing}
+          actions={[
+            // 状态类
+            {
+              key: "disable",
+              label: "禁用用户",
+              icon: Ban,
+              destructive: true,
+              hidden:
+                user.status !== BUSINESS_USER_STATUS.ACTIVE,
+              onSelect: () => setStatusAction("disable"),
+            },
+            {
+              key: "enable",
+              label: "启用用户",
+              icon: CheckCircle2,
+              hidden:
+                user.status !== BUSINESS_USER_STATUS.DISABLED,
+              onSelect: () => setStatusAction("enable"),
+            },
+            // 账号类：待开通用户尚未绑定认证账号，暂时不能用
+            {
+              key: "reset-password",
+              label: isPending
+                ? "重置密码（等待账号绑定）"
+                : "重置密码",
+              icon: KeyRound,
+              disabled: isPending,
+              onSelect: () => setResetOpen(true),
+            },
+            // 工具类：所有状态都可以用
+            {
+              key: "copy-email",
+              label: "复制邮箱",
+              icon: Copy,
+              separatorBefore: true,
+              onSelect: handleCopyEmail,
+            },
+          ]}
+        />
       </div>
 
+      {/* 弹窗和菜单平级，不能放进菜单内容里 */}
       <ConfirmDialog
         open={statusAction !== null}
         title={isDisable ? "禁用用户" : "启用用户"}
@@ -183,6 +190,7 @@ export default function UserRowActions({
         confirmText={isDisable ? "确认禁用" : "确认启用"}
         destructive={isDisable}
         loading={changing}
+        finalFocus={menuTriggerRef}
         onOpenChange={(open) => {
           if (!open && !changing) {
             setStatusAction(null);
@@ -194,6 +202,7 @@ export default function UserRowActions({
       <ResetPasswordDialog
         open={resetOpen}
         userName={user.name}
+        finalFocus={menuTriggerRef}
         onOpenChange={setResetOpen}
         onSubmit={handleResetPassword}
       />
