@@ -36,7 +36,7 @@ type ResetPasswordDialogProps = {
 export default function ResetPasswordDialog({
   open,
   userName,
-  finalFocus = null,
+  finalFocus,
   onOpenChange,
   onSubmit,
 }: ResetPasswordDialogProps) {

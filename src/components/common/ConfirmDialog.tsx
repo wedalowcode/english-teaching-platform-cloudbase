@@ -31,7 +31,7 @@ export default function ConfirmDialog({
   confirmText = "确定",
   destructive = false,
   loading = false,
-  finalFocus = null,
+  finalFocus,
   onConfirm,
   onOpenChange,
 }: ConfirmDialogProps) {
