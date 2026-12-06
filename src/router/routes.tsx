@@ -1,48 +1,34 @@
 import { lazy } from "react";
 
-import {
-  Navigate,
-  type RouteObject,
-} from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 
 import AdminLayout from "@/components/layout/AdminLayout";
 
-import {
-  GuestOnly,
-  RequireAuth,
-} from "@/components/auth/AuthGuard";
+import { GuestOnly, RequireAuth } from "@/components/auth/AuthGuard";
 
 // 登录和注册页面
-const LoginPage = lazy(
-  () => import("@/pages/auth/LoginPage")
-);
+const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 
-const RegisterPage = lazy(
-  () => import("@/pages/auth/RegisterPage")
-);
+const RegisterPage = lazy(() => import("@/pages/auth/RegisterPage"));
 
 // 管理后台页面
-const DashboardPage = lazy(
-  () => import("@/pages/admin/DashboardPage")
-);
+const DashboardPage = lazy(() => import("@/pages/admin/DashboardPage"));
 
-const ModulePlaceholder = lazy(
-  () => import("@/pages/admin/ModulePlaceholder")
-);
+const ModulePlaceholder = lazy(() => import("@/pages/admin/ModulePlaceholder"));
 
 // 用户管理页面
-const UserListPage = lazy(
-  () => import("@/pages/admin/users/UserListPage")
-);
+const UserListPage = lazy(() => import("@/pages/admin/users/UserListPage"));
 
-const UserCreatePage = lazy(
-  () => import("@/pages/admin/users/UserCreatePage")
-);
+const UserCreatePage = lazy(() => import("@/pages/admin/users/UserCreatePage"));
 
-const UserEditPage = lazy(
-  () => import("@/pages/admin/users/UserEditPage")
-);
+const UserEditPage = lazy(() => import("@/pages/admin/users/UserEditPage"));
 
+// 角色管理页面
+const RoleListPage = lazy(() => import("@/pages/admin/roles/RoleListPage"));
+
+const RoleCreatePage = lazy(() => import("@/pages/admin/roles/RoleCreatePage"));
+
+const RoleEditPage = lazy(() => import("@/pages/admin/roles/RoleEditPage"));
 // 路由配置
 export const routes: RouteObject[] = [
   {
@@ -88,6 +74,20 @@ export const routes: RouteObject[] = [
           {
             path: "users/:id/edit",
             element: <UserEditPage />,
+          },
+          {
+            path: "roles",
+            element: <RoleListPage />,
+          },
+
+          {
+            path: "roles/new",
+            element: <RoleCreatePage />,
+          },
+
+          {
+            path: "roles/:id/edit",
+            element: <RoleEditPage />,
           },
           {
             path: "customers",

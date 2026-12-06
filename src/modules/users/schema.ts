@@ -1,10 +1,6 @@
 import { z } from "zod";
+import { sanitizeKeyword } from "@/lib/db-utils";
 
-// or() 的参数是按 PostgreSQL 语法拼接的字符串，
-// 逗号、括号、引号等字符会破坏过滤表达式，
-// 通配符 % 和 _ 也会改变匹配含义，所以先把它们去掉
-const sanitizeKeyword = (value: string) =>
-  value.replace(/[,()"%_*\\]/g, "").trim();
 
 export const userListQuerySchema = z.object({
   keyword: z

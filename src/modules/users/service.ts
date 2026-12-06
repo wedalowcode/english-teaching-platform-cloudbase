@@ -1,4 +1,5 @@
 import { cloudbase } from "@/lib/cloudbase";
+import { isUniqueViolation } from "@/lib/db-utils";
 
 import {
   passwordSchema,
@@ -77,16 +78,7 @@ export class UserEmailExistsError extends Error {
   }
 }
 
-// 判断是否是唯一约束冲突
-function isUniqueViolation(error: {
-  message: string;
-  code?: unknown;
-}) {
-  return (
-    String(error.code) === "23505" ||
-    /duplicate key|unique/i.test(error.message)
-  );
-}
+
 
 /**
  * 新增业务用户

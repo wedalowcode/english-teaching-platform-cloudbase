@@ -1,7 +1,3 @@
-import { useEffect, useState } from "react";
-
-import { toast } from "sonner";
-
 import { Button } from "@/components/ui/button";
 
 import { Input } from "@/components/ui/input";
@@ -17,6 +13,8 @@ import {
 } from "@/components/ui/select";
 
 import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
+
+import { useListQuery } from "@/hooks/useListQuery";
 
 import { getUserList } from "@/modules/users/service";
 
@@ -86,86 +84,21 @@ const columns: DataTableColumn<UserListItem>[] = [
     render: (row) => new Date(row.created_at).toLocaleString(),
   },
 ];
+
 export default function UserListPage() {
   const navigate = useNavigate();
 
-  const [keyword, setKeyword] = useState("");
-
-  const [status, setStatus] = useState("all");
-
-  const [searchKeyword, setSearchKeyword] = useState("");
-
-  const [searchStatus, setSearchStatus] = useState("all");
-
-  const [data, setData] = useState<UserListItem[]>([]);
-
-  const [total, setTotal] = useState(0);
-
-  const [page, setPage] = useState(1);
-
-  const [pageSize, setPageSize] = useState(10);
-
-  const [loading, setLoading] = useState(false);
-
-  // 操作完成后通过改变该值重新加载列表
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadUsers() {
-      setLoading(true);
-
-      try {
-        const result = await getUserList({
-          keyword: searchKeyword,
-          status: searchStatus,
-          page,
-          pageSize,
-        });
-
-        if (cancelled) return;
-
-        setData(result.items);
-        setTotal(result.total);
-      } catch (error) {
-        if (cancelled) return;
-
-        toast.error(
-          error instanceof Error ? error.message : "用户列表加载失败",
-        );
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadUsers();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [searchKeyword, searchStatus, page, pageSize, refreshKey]);
-
-  function handleSearch() {
-    setPage(1);
-    setSearchKeyword(keyword.trim());
-    setSearchStatus(status);
-  }
-
-  function handleClearFilters() {
-    setKeyword("");
-    setStatus("all");
-    setPage(1);
-    setSearchKeyword("");
-    setSearchStatus("all");
-  }
+  const list = useListQuery<UserListItem>(
+    getUserList,
+    "用户列表加载失败"
+  );
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">用户管理</h2>
+        <h2 className="text-2xl font-bold tracking-tight">
+          用户管理
+        </h2>
 
         <p className="text-sm text-muted-foreground">
           管理平台业务用户和账号状态
@@ -176,19 +109,23 @@ export default function UserListPage() {
         <Input
           placeholder="搜索姓名、邮箱或手机号"
           className="w-full md:w-72"
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
+          value={list.keyword}
+          onChange={(event) =>
+            list.setKeyword(event.target.value)
+          }
           onKeyDown={(event) => {
             if (event.key === "Enter") {
-              handleSearch();
+              list.search();
             }
           }}
         />
 
         <Select
-          value={status}
+          value={list.status}
           items={statusOptions}
-          onValueChange={(value) => setStatus(value ?? "all")}
+          onValueChange={(value) =>
+            list.setStatus(value ?? "all")
+          }
         >
           <SelectTrigger className="w-36">
             <SelectValue placeholder="用户状态" />
@@ -196,43 +133,44 @@ export default function UserListPage() {
 
           <SelectContent>
             {statusOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
+              <SelectItem
+                key={option.value}
+                value={option.value}
+              >
                 {option.label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
 
-        <Button onClick={handleSearch}>查询</Button>
+        <Button onClick={list.search}>查询</Button>
 
-        <Button variant="outline" onClick={handleClearFilters}>
+        <Button variant="outline" onClick={list.clear}>
           重置
         </Button>
       </div>
-      {/* 全局操作区域 */}
+
       <div className="flex justify-end">
         <Button onClick={() => navigate("/admin/users/new")}>
           <Plus />
           新增用户
         </Button>
       </div>
+
       <DataTable
         columns={columns}
-        data={data}
+        data={list.data}
         rowKey={(row) => row.id}
-        loading={loading}
-        total={total}
-        page={page}
-        pageSize={pageSize}
-        onPageChange={setPage}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
+        loading={list.loading}
+        total={list.total}
+        page={list.page}
+        pageSize={list.pageSize}
+        onPageChange={list.setPage}
+        onPageSizeChange={list.changePageSize}
         actions={(row) => (
           <UserRowActions
             user={row}
-            onChanged={() => setRefreshKey((value) => value + 1)}
+            onChanged={list.refresh}
           />
         )}
       />

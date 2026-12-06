@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Wallet,
   ShieldCheck,
+  Shield,
 } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
@@ -80,6 +81,16 @@ export const adminMenuGroups: MenuGroup[] = [
         title: "用户管理",
         href: "/admin/users",
         icon: ShieldCheck,
+      },
+      {
+        title: "角色管理",
+        href: "/admin/roles",
+        icon: Shield,
+      },
+      {
+        title: "日志管理",
+        href: "/admin/logs",
+        icon: Shield,
       },
     ],
   },

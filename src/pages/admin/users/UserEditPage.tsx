@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-
+import PageMessage from "@/components/common/PageMessage"
 import {
   Card,
   CardContent,
@@ -202,31 +202,3 @@ export default function UserEditPage() {
   );
 }
 
-// 页面级的提示信息，用于加载失败、用户不存在等情况
-function PageMessage({
-  message,
-  destructive = false,
-  onBack,
-}: {
-  message: string;
-  destructive?: boolean;
-  onBack: () => void;
-}) {
-  return (
-    <div className="space-y-4">
-      <p
-        className={
-          destructive
-            ? "text-sm text-destructive"
-            : "text-sm text-muted-foreground"
-        }
-      >
-        {message}
-      </p>
-
-      <Button variant="outline" onClick={onBack}>
-        返回用户列表
-      </Button>
-    </div>
-  );
-}
