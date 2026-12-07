@@ -27,3 +27,47 @@ export type RoleDetail = Pick<
   RoleListItem,
   "id" | "code" | "name" | "description"
 >;
+
+// 成员管理页面使用的角色摘要
+export type RoleSummary = {
+  id: string;
+  name: string;
+  description: string | null;
+};
+
+// 角色成员列表
+export type RoleMemberItem = {
+  id: string;
+  user_id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  status: "pending" | "active" | "disabled";
+  assigned_by: string | null;
+  created_at: string;
+};
+
+// 候选用户
+export type RoleMemberCandidate = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  status: "pending" | "active" | "disabled";
+  alreadyMember: boolean;
+};
+
+// 成员列表查询参数
+export type RoleMemberListParams = {
+  keyword: string;
+  status: string;
+  page: number;
+  pageSize: number;
+};
+
+// 成员候选列表查询参数
+export type RoleMemberCandidateParams = {
+  keyword: string;
+  page: number;
+  pageSize: number;
+};

@@ -1,12 +1,14 @@
 import { cloudbase } from "@/lib/cloudbase";
 
 import { isUniqueViolation } from "@/lib/db-utils";
-
+import { uuidSchema } from "@/lib/validation";
 import {
   roleFormSchema,
   roleIdSchema,
   roleListQuerySchema,
+  roleMemberCandidateQuerySchema,
   roleUpdateSchema,
+  addRoleMembersSchema,
   type RoleFormValues,
   type RoleUpdateValues,
 } from "./schema";
@@ -17,6 +19,11 @@ import type {
   RoleListParams,
   RoleListResult,
   RoleStatus,
+  RoleMemberCandidate,
+  RoleMemberCandidateParams,
+  RoleMemberItem,
+  RoleMemberListParams,
+  RoleSummary,
 } from "./types";
 
 // 查询角色列表
@@ -237,5 +244,329 @@ export async function changeRoleStatus(
 
   if (!data || data.status !== status) {
     throw new Error("角色不存在或无权修改");
+  }
+}
+
+// 查询成员管理页面需要的角色信息
+export async function getRoleForMembers(
+  id: string
+): Promise<RoleSummary | null> {
+  const roleId = roleIdSchema.parse(id);
+
+  const db = cloudbase.rdb();
+
+  const { data, error } = await db
+    .from("roles")
+    .select("id, name, description")
+    .eq("id", roleId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data as RoleSummary | null;
+}
+
+// 查询角色成员列表
+export async function getRoleMemberList(
+  id: string,
+  rawParams: RoleMemberListParams
+): Promise<{
+  items: RoleMemberItem[];
+  total: number;
+}> {
+  const roleId = roleIdSchema.parse(id);
+
+  const params = roleListQuerySchema.parse(rawParams);
+
+  const db = cloudbase.rdb();
+
+  const from = (params.page - 1) * params.pageSize;
+  const to = from + params.pageSize - 1;
+
+  let query = db
+    .from("user_roles")
+    .select(
+      `
+        id,
+        user_id,
+        assigned_by,
+        created_at,
+        users!inner (
+          name,
+          email,
+          phone,
+          status
+        )
+      `,
+      { count: "exact" }
+    )
+    .eq("role_id", roleId);
+
+  if (params.keyword) {
+    query = query.or(
+      `name.ilike.%${params.keyword}%,` +
+        `email.ilike.%${params.keyword}%`,
+      {
+        referencedTable: "users",
+      }
+    );
+  }
+
+  if (params.status !== "all") {
+    query = query.eq("users.status", params.status);
+  }
+
+  const { data, count, error } = await query
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  type JoinedRow = {
+    id: string;
+    user_id: string;
+    assigned_by: string | null;
+    created_at: string;
+    users: {
+      name: string;
+      email: string;
+      phone: string | null;
+      status: "pending" | "active" | "disabled";
+    };
+  };
+
+  const rows = (data ?? []) as unknown as JoinedRow[];
+
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      name: row.users.name,
+      email: row.users.email,
+      phone: row.users.phone,
+      status: row.users.status,
+      assigned_by: row.assigned_by,
+      created_at: row.created_at,
+    })),
+    total: count ?? 0,
+  };
+}
+
+// 查询角色成员候选用户
+export async function getRoleMemberCandidates(
+  id: string,
+  rawParams: RoleMemberCandidateParams
+): Promise<{
+  items: RoleMemberCandidate[];
+  total: number;
+}> {
+  const roleId = roleIdSchema.parse(id);
+
+  const params = roleMemberCandidateQuerySchema.parse(rawParams);
+
+  const db = cloudbase.rdb();
+
+  const from = (params.page - 1) * params.pageSize;
+  const to = from + params.pageSize - 1;
+
+  let query = db
+    .from("users")
+    .select("id, name, email, phone, status", {
+      count: "exact",
+    });
+
+  if (params.keyword) {
+    query = query.or(
+      `name.ilike.%${params.keyword}%,` +
+        `email.ilike.%${params.keyword}%`
+    );
+  }
+
+  const { data, count, error } = await query
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  type CandidateRow = {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    status: "pending" | "active" | "disabled";
+  };
+
+  const users = (data ?? []) as CandidateRow[];
+
+  // 当前页没有用户，不需要再查询关联关系
+  if (users.length === 0) {
+    return {
+      items: [],
+      total: count ?? 0,
+    };
+  }
+
+  // 只查询当前页用户是否已经加入角色
+  const ids = users.map((user) => user.id);
+
+  const { data: relations, error: relationError } = await db
+    .from("user_roles")
+    .select("user_id")
+    .eq("role_id", roleId)
+    .in("user_id", ids);
+
+  if (relationError) {
+    throw new Error(relationError.message);
+  }
+
+  const memberIds = new Set(
+    (relations ?? []).map((item) => item.user_id as string)
+  );
+
+  return {
+    items: users.map((user) => ({
+      ...user,
+      alreadyMember: memberIds.has(user.id),
+    })),
+    total: count ?? 0,
+  };
+}
+
+export class RoleMemberDuplicateError extends Error {
+  constructor() {
+    super(
+      "部分成员已被其他管理员同时添加，请刷新成员列表后重试"
+    );
+
+    this.name = "RoleMemberDuplicateError";
+  }
+}
+
+export async function addRoleMembers(
+  roleId: string,
+  rawUserIds: string[]
+): Promise<number> {
+  const parsed = addRoleMembersSchema.parse({
+    roleId,
+    userIds: rawUserIds,
+  });
+
+  // 去掉本次提交中重复的用户 ID
+  const userIds = Array.from(new Set(parsed.userIds));
+
+  const db = cloudbase.rdb();
+
+  // 先查询已经存在的关联关系
+  const { data: existing, error: queryError } = await db
+    .from("user_roles")
+    .select("user_id")
+    .eq("role_id", parsed.roleId)
+    .in("user_id", userIds);
+
+  if (queryError) {
+    throw new Error(queryError.message);
+  }
+
+  const existingIds = new Set(
+    (existing ?? []).map((item) => item.user_id as string)
+  );
+
+  const newUserIds = userIds.filter(
+    (userId) => !existingIds.has(userId)
+  );
+
+  if (newUserIds.length === 0) {
+    throw new Error("所选用户已经全部加入该角色");
+  }
+
+  const rows = newUserIds.map((userId) => ({
+    role_id: parsed.roleId,
+    user_id: userId,
+  }));
+
+  const { error } = await db
+    .from("user_roles")
+    .insert(rows);
+
+  if (error) {
+    // 两个管理员可能同时添加同一个用户
+    // 最终由数据库复合唯一约束保证不会重复
+    if (isUniqueViolation(error)) {
+      throw new RoleMemberDuplicateError();
+    }
+
+    if (String(error.code) === "23503") {
+      throw new Error("用户或角色不存在，请刷新页面后重试");
+    }
+
+    throw new Error(error.message);
+  }
+
+  return newUserIds.length;
+}
+
+export async function removeRoleMember(
+  roleId: string,
+  memberId: string
+): Promise<void> {
+  const parsedRoleId = roleIdSchema.parse(roleId);
+  const parsedMemberId = uuidSchema.parse(memberId);
+
+  const db = cloudbase.rdb();
+
+  // 1. 删除之前先确认关系存在且当前用户可见
+  const { data: existing, error: queryError } = await db
+    .from("user_roles")
+    .select("id")
+    .eq("role_id", parsedRoleId)
+    .eq("user_id", parsedMemberId)
+    .maybeSingle();
+
+  if (queryError) {
+    throw new Error(queryError.message);
+  }
+
+  if (!existing) {
+    throw new Error("成员关系不存在或无权操作");
+  }
+
+  // 2. 执行删除
+  const { error } = await db
+    .from("user_roles")
+    .delete()
+    .eq("role_id", parsedRoleId)
+    .eq("user_id", parsedMemberId);
+
+  if (error) {
+    if (error.message.includes("LAST_SUPER_ADMIN")) {
+      throw new Error("不能移除最后一个有效的超级管理员");
+    }
+
+    throw new Error(error.message);
+  }
+
+  // 3. 删除之后再读回
+  // 如果仍然存在，说明删除没有真正生效
+  const { data: remaining, error: verifyError } = await db
+    .from("user_roles")
+    .select("id")
+    .eq("role_id", parsedRoleId)
+    .eq("user_id", parsedMemberId)
+    .maybeSingle();
+
+  if (verifyError) {
+    throw new Error(verifyError.message);
+  }
+
+  if (remaining) {
+    throw new Error("成员关系不存在或无权操作");
   }
 }

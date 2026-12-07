@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { sanitizeKeyword } from "@/lib/db-utils";
-
+import { uuidSchema } from "@/lib/validation";
 // 角色列表查询参数
 export const roleListQuerySchema = z.object({
   keyword: z
@@ -16,6 +16,18 @@ export const roleListQuerySchema = z.object({
   page: z.number().int().min(1).default(1),
 
   pageSize: z.number().int().min(1).max(100).default(10),
+});
+
+// 成员候选查询参数：候选用户只有关键词和分页，没有状态筛选
+export const roleMemberCandidateQuerySchema = z.object({
+  keyword: z
+    .string()
+    .default("")
+    .transform(sanitizeKeyword),
+
+  page: z.number().int().min(1).default(1),
+
+  pageSize: z.number().int().min(1).max(10).default(10),
 });
 
 // 角色表单校验
@@ -54,8 +66,17 @@ export const roleUpdateSchema = roleFormSchema.pick({
 });
 
 // 角色 ID 校验，和用户模块的写法保持一致
-export const roleIdSchema = z.uuid();
+export const roleIdSchema = uuidSchema;
 
 export type RoleFormValues = z.infer<typeof roleFormSchema>;
 
 export type RoleUpdateValues = z.infer<typeof roleUpdateSchema>;
+
+export const addRoleMembersSchema = z.object({
+  roleId: roleIdSchema,
+
+  userIds: z
+    .array(uuidSchema)
+    .min(1, "至少选择一名成员")
+    .max(200, "一次最多添加200名成员"),
+});

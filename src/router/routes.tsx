@@ -29,6 +29,10 @@ const RoleListPage = lazy(() => import("@/pages/admin/roles/RoleListPage"));
 const RoleCreatePage = lazy(() => import("@/pages/admin/roles/RoleCreatePage"));
 
 const RoleEditPage = lazy(() => import("@/pages/admin/roles/RoleEditPage"));
+
+const RoleMembersPage = lazy(
+  () => import("@/pages/admin/roles/RoleMembersPage"),
+);
 // 路由配置
 export const routes: RouteObject[] = [
   {
@@ -88,6 +92,11 @@ export const routes: RouteObject[] = [
           {
             path: "roles/:id/edit",
             element: <RoleEditPage />,
+          },
+
+          {
+            path: "roles/:id/members",
+            element: <RoleMembersPage />,
           },
           {
             path: "customers",

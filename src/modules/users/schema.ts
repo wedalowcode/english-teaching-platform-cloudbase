@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sanitizeKeyword } from "@/lib/db-utils";
-
+import { uuidSchema } from "@/lib/validation";
 
 export const userListQuerySchema = z.object({
   keyword: z
@@ -45,7 +45,7 @@ export type UserFormValues = z.infer<typeof userFormSchema>;
 
 // 用户 ID 校验
 // 地址栏里的参数不可信，查询数据库前先校验格式
-export const userIdSchema = z.uuid();
+export const userIdSchema = uuidSchema;
 
 // 用户编辑表单校验
 // 邮箱在编辑时只读，不参与格式校验

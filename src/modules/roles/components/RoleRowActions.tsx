@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 
 import { toast } from "sonner";
 
-import { Ban, CheckCircle2, Pencil } from "lucide-react";
+import { Ban, CheckCircle2, Pencil, Users } from "lucide-react";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 
@@ -14,10 +14,7 @@ import { Button } from "@/components/ui/button";
 
 import { changeRoleStatus } from "@/modules/roles/service";
 
-import type {
-  RoleListItem,
-  RoleStatus,
-} from "@/modules/roles/types";
+import type { RoleListItem, RoleStatus } from "@/modules/roles/types";
 
 type RoleRowActionsProps = {
   role: RoleListItem;
@@ -33,8 +30,7 @@ export default function RoleRowActions({
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
 
   // 等待确认的目标状态
-  const [nextStatus, setNextStatus] =
-    useState<RoleStatus | null>(null);
+  const [nextStatus, setNextStatus] = useState<RoleStatus | null>(null);
 
   const [changing, setChanging] = useState(false);
 
@@ -48,19 +44,11 @@ export default function RoleRowActions({
     try {
       await changeRoleStatus(role.id, nextStatus);
 
-      toast.success(
-        nextStatus === "disabled"
-          ? "角色已停用"
-          : "角色已启用"
-      );
+      toast.success(nextStatus === "disabled" ? "角色已停用" : "角色已启用");
 
       onChanged();
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "角色状态修改失败"
-      );
+      toast.error(error instanceof Error ? error.message : "角色状态修改失败");
     } finally {
       setChanging(false);
 
@@ -74,9 +62,7 @@ export default function RoleRowActions({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() =>
-            navigate(`/admin/roles/${role.id}/edit`)
-          }
+          onClick={() => navigate(`/admin/roles/${role.id}/edit`)}
         >
           <Pencil />
           编辑
@@ -104,6 +90,12 @@ export default function RoleRowActions({
               icon: CheckCircle2,
               hidden: role.status !== "disabled",
               onSelect: () => setNextStatus("active"),
+            },
+            {
+              key: "members",
+              label: "管理成员",
+              icon: Users,
+              onSelect: () => navigate(`/admin/roles/${role.id}/members`),
             },
           ]}
         />
