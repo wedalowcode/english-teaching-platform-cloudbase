@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   Save,
+  Search,
+  X,
 } from "lucide-react";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog";
@@ -14,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 import { Checkbox } from "@/components/ui/checkbox";
+
+import { Input } from "@/components/ui/input";
 
 import {
   permissionModuleLabels,
@@ -34,6 +38,457 @@ type RolePermissionsContentProps = {
   onSaved: () => Promise<void>;
 };
 
+type PermissionFilter =
+  | "all"
+  | "granted"
+  | "ungranted"
+  | "disabled";
+
+const permissionFilters: {
+  value: PermissionFilter;
+  label: string;
+}[] = [
+  { value: "all", label: "全部权限" },
+  { value: "granted", label: "已授权" },
+  { value: "ungranted", label: "未授权" },
+  { value: "disabled", label: "已停用" },
+];
+
+// 基础权限只包含查看类动作，其他动作归入操作权限
+const basicPermissionActions = new Set([
+  "list",
+  "detail",
+]);
+
+function getPermissionAction(code: string) {
+  return code.split(":")[1] ?? "";
+}
+
+function getModuleLabel(module: string) {
+  return permissionModuleLabels[module] ?? module;
+}
+
+function matchesKeyword(
+  permission: PermissionItem,
+  keyword: string
+) {
+  const normalized = keyword.trim().toLowerCase();
+
+  if (!normalized) {
+    return true;
+  }
+
+  return [
+    permission.name,
+    permission.code,
+    permission.module,
+    getModuleLabel(permission.module),
+    permission.description ?? "",
+  ].some((value) =>
+    value.toLowerCase().includes(normalized)
+  );
+}
+
+// 模块内按基础权限和操作权限分组，没有内容的组不展示
+function splitPermissions(
+  permissions: PermissionItem[]
+) {
+  const basic: PermissionItem[] = [];
+  const operation: PermissionItem[] = [];
+
+  permissions.forEach((permission) => {
+    if (
+      basicPermissionActions.has(
+        getPermissionAction(permission.code)
+      )
+    ) {
+      basic.push(permission);
+    } else {
+      operation.push(permission);
+    }
+  });
+
+  return [
+    { key: "basic", title: "基础权限", items: basic },
+    { key: "operation", title: "操作权限", items: operation },
+  ].filter((group) => group.items.length > 0);
+}
+
+// 顶部搜索与筛选
+function PermissionToolbar({
+  keyword,
+  filter,
+  resultCount,
+  onKeywordChange,
+  onFilterChange,
+}: {
+  keyword: string;
+  filter: PermissionFilter;
+  resultCount: number;
+  onKeywordChange: (value: string) => void;
+  onFilterChange: (value: PermissionFilter) => void;
+}) {
+  const searching = keyword.trim() !== "";
+
+  return (
+    <div className="space-y-3 rounded-lg border bg-card p-4">
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+
+        <Input
+          value={keyword}
+          onChange={(event) =>
+            onKeywordChange(event.target.value)
+          }
+          placeholder="搜索权限名称、编码或模块..."
+          className="pr-9 pl-9"
+        />
+
+        {searching && (
+          <button
+            type="button"
+            aria-label="清空搜索"
+            onClick={() => onKeywordChange("")}
+            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">
+          筛选
+        </span>
+
+        {permissionFilters.map((item) => (
+          <Button
+            key={item.value}
+            type="button"
+            size="sm"
+            variant={
+              filter === item.value
+                ? "default"
+                : "outline"
+            }
+            onClick={() => onFilterChange(item.value)}
+          >
+            {item.label}
+          </Button>
+        ))}
+
+        {searching && (
+          <span className="ml-auto text-xs text-muted-foreground">
+            匹配 {resultCount} 项权限
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type ModuleStat = {
+  module: string;
+  total: number;
+  granted: number;
+  changed: boolean;
+};
+
+// 左侧模块导航
+function PermissionModuleList({
+  modules,
+  activeModule,
+  searching,
+  totalAll,
+  grantedAll,
+  onSelect,
+}: {
+  modules: ModuleStat[];
+  activeModule: string;
+  searching: boolean;
+  totalAll: number;
+  grantedAll: number;
+  onSelect: (module: string) => void;
+}) {
+  return (
+    <aside className="lg:sticky lg:top-4 lg:self-start">
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="border-b bg-muted/40 px-4 py-3 text-sm font-medium">
+          权限模块
+        </div>
+
+        <div className="max-h-[60vh] space-y-1 overflow-y-auto p-2">
+          {modules.map((item) => {
+            const active =
+              !searching && item.module === activeModule;
+
+            return (
+              <button
+                key={item.module}
+                type="button"
+                onClick={() => onSelect(item.module)}
+                className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                  active
+                    ? "bg-muted font-medium"
+                    : "hover:bg-muted/60"
+                }`}
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {getModuleLabel(item.module)}
+                </span>
+
+                {item.changed && (
+                  <span
+                    aria-label="有未保存修改"
+                    className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                  />
+                )}
+
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {item.granted}/{item.total}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="border-t px-4 py-3 text-xs text-muted-foreground">
+          共 {modules.length} 个模块 · 已选 {grantedAll}/
+          {totalAll}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+// 单项权限
+function PermissionRow({
+  permission,
+  checked,
+  readOnly,
+  saving,
+  onToggle,
+}: {
+  permission: PermissionItem;
+  checked: boolean;
+  readOnly: boolean;
+  saving: boolean;
+  onToggle: (permission: PermissionItem, checked: boolean) => void;
+}) {
+  // 停用且未授权的权限不能勾选，但已授权的仍允许取消
+  const disabled =
+    readOnly ||
+    saving ||
+    (permission.status !== "active" && !checked);
+
+  return (
+    <label
+      className={`flex items-center gap-3 px-4 py-3 ${
+        disabled
+          ? "cursor-not-allowed opacity-60"
+          : "cursor-pointer hover:bg-muted/40"
+      }`}
+    >
+      <Checkbox
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(value) =>
+          onToggle(permission, value === true)
+        }
+      />
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium">
+            {permission.name}
+          </span>
+
+          {checked && (
+            <Badge variant="secondary">已授权</Badge>
+          )}
+
+          {permission.status === "disabled" && (
+            <Badge variant="outline">已停用</Badge>
+          )}
+        </div>
+
+        <div className="mt-1 text-xs text-muted-foreground">
+          {permission.code}
+        </div>
+
+        {permission.description && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {permission.description}
+          </p>
+        )}
+      </div>
+    </label>
+  );
+}
+
+// 右侧模块内容
+function PermissionModulePanel({
+  module,
+  permissions,
+  fullPermissions,
+  selectedSet,
+  readOnly,
+  saving,
+  emptyHint,
+  onToggle,
+  onToggleModule,
+}: {
+  module: string;
+  permissions: PermissionItem[];
+  fullPermissions: PermissionItem[];
+  selectedSet: Set<string>;
+  readOnly: boolean;
+  saving: boolean;
+  emptyHint: string;
+  onToggle: (permission: PermissionItem, checked: boolean) => void;
+  onToggleModule: (
+    permissions: PermissionItem[],
+    checked: boolean
+  ) => void;
+}) {
+  const activePermissions = fullPermissions.filter(
+    (item) => item.status === "active"
+  );
+
+  const selectedActiveCount = activePermissions.filter(
+    (item) => selectedSet.has(item.id)
+  ).length;
+
+  const allChecked =
+    activePermissions.length > 0 &&
+    selectedActiveCount === activePermissions.length;
+
+  const indeterminate =
+    selectedActiveCount > 0 && !allChecked;
+
+  const groups = splitPermissions(permissions);
+
+  return (
+    <section className="overflow-hidden rounded-lg border bg-card">
+      <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-3">
+        {/* 全选始终作用于整个模块，而不是当前搜索结果 */}
+        <Checkbox
+          checked={allChecked}
+          indeterminate={indeterminate}
+          disabled={
+            readOnly ||
+            saving ||
+            activePermissions.length === 0
+          }
+          onCheckedChange={(checked) =>
+            onToggleModule(
+              fullPermissions,
+              checked === true
+            )
+          }
+        />
+
+        <div className="min-w-0 flex-1">
+          <div className="font-medium">
+            {getModuleLabel(module)}
+          </div>
+
+          <div className="text-xs text-muted-foreground">
+            {module}
+          </div>
+        </div>
+
+        <span className="text-xs text-muted-foreground">
+          已选 {selectedActiveCount} /{" "}
+          {activePermissions.length}
+        </span>
+      </div>
+
+      <div className="divide-y">
+        {groups.length === 0 ? (
+          <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+            {emptyHint}
+          </div>
+        ) : (
+          groups.map((group) => (
+            <div key={group.key}>
+              <div className="bg-muted/20 px-4 py-2 text-xs font-medium text-muted-foreground">
+                {group.title}（{group.items.length}）
+              </div>
+
+              {group.items.map((permission) => (
+                <PermissionRow
+                  key={permission.id}
+                  permission={permission}
+                  checked={selectedSet.has(permission.id)}
+                  readOnly={readOnly}
+                  saving={saving}
+                  onToggle={onToggle}
+                />
+              ))}
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
+
+// 底部固定保存栏
+function PermissionSaveBar({
+  count,
+  hasChanged,
+  saving,
+  readOnly,
+  onCancel,
+  onSave,
+}: {
+  count: number;
+  hasChanged: boolean;
+  saving: boolean;
+  readOnly: boolean;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <Badge variant="secondary">
+          已选择 {count} 项权限
+        </Badge>
+
+        {hasChanged ? (
+          <span className="text-amber-600">
+            尚有未保存修改
+          </span>
+        ) : (
+          <span className="text-muted-foreground">
+            没有未保存的修改
+          </span>
+        )}
+      </div>
+
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          disabled={saving}
+          onClick={onCancel}
+        >
+          取消
+        </Button>
+
+        <Button
+          disabled={readOnly || !hasChanged || saving}
+          onClick={onSave}
+        >
+          <Save />
+          {saving ? "正在保存..." : "保存权限"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function RolePermissionsContent({
   data,
   onBack,
@@ -47,7 +502,36 @@ export default function RolePermissionsContent({
 
   const [leaveOpen, setLeaveOpen] = useState(false);
 
+  const [keyword, setKeyword] = useState("");
+
+  const [filter, setFilter] =
+    useState<PermissionFilter>("all");
+
   const isSuperAdmin = data.role.code === "super_admin";
+
+  // 按模块分组，模块顺序沿用权限目录顺序
+  const groupedPermissions = useMemo(() => {
+    const groups = new Map<string, PermissionItem[]>();
+
+    data.permissions.forEach((permission) => {
+      const items = groups.get(permission.module) ?? [];
+
+      items.push(permission);
+
+      groups.set(permission.module, items);
+    });
+
+    return Array.from(groups.entries());
+  }, [data.permissions]);
+
+  const modules = useMemo(
+    () => groupedPermissions.map(([module]) => module),
+    [groupedPermissions]
+  );
+
+  const [activeModule, setActiveModule] = useState(
+    modules[0] ?? ""
+  );
 
   // 页面打开时的原始权限快照
   const originalSet = useMemo(
@@ -69,20 +553,91 @@ export default function RolePermissionsContent({
     );
   }, [selectedIds, originalSet]);
 
-  // 按模块分组
-  const groupedPermissions = useMemo(() => {
-    const groups = new Map<string, PermissionItem[]>();
+  const searching =
+    keyword.trim() !== "" || filter !== "all";
 
-    data.permissions.forEach((permission) => {
-      const items = groups.get(permission.module) ?? [];
+  // 模块统计：仅统计有效权限，同时标记该模块是否有未保存修改
+  const moduleStats = useMemo<ModuleStat[]>(() => {
+    return groupedPermissions.map(
+      ([module, permissions]) => {
+        const activePermissions = permissions.filter(
+          (item) => item.status === "active"
+        );
 
-      items.push(permission);
+        const granted = activePermissions.filter(
+          (item) => selectedSet.has(item.id)
+        ).length;
 
-      groups.set(permission.module, items);
-    });
+        const changed = permissions.some(
+          (item) =>
+            selectedSet.has(item.id) !==
+            originalSet.has(item.id)
+        );
 
-    return Array.from(groups.entries());
-  }, [data.permissions]);
+        return {
+          module,
+          total: activePermissions.length,
+          granted,
+          changed,
+        };
+      }
+    );
+  }, [groupedPermissions, selectedSet, originalSet]);
+
+  const totalActive = useMemo(
+    () =>
+      data.permissions.filter(
+        (item) => item.status === "active"
+      ).length,
+    [data.permissions]
+  );
+
+  // 搜索或筛选时按模块展示匹配结果，否则只展示当前模块
+  const visibleGroups = useMemo(() => {
+    const source = searching
+      ? groupedPermissions
+      : groupedPermissions.filter(
+          ([module]) => module === activeModule
+        );
+
+    return source
+      .map(([module, permissions]) => {
+        const matched = permissions.filter((item) => {
+          if (!matchesKeyword(item, keyword)) {
+            return false;
+          }
+
+          if (filter === "granted") {
+            return selectedSet.has(item.id);
+          }
+
+          if (filter === "ungranted") {
+            return !selectedSet.has(item.id);
+          }
+
+          if (filter === "disabled") {
+            return item.status === "disabled";
+          }
+
+          return true;
+        });
+
+        return [module, matched] as const;
+      })
+      .filter(([, permissions]) => permissions.length > 0);
+  }, [
+    searching,
+    groupedPermissions,
+    activeModule,
+    keyword,
+    filter,
+    selectedSet,
+  ]);
+
+  const resultCount = visibleGroups.reduce(
+    (total, [, permissions]) => total + permissions.length,
+    0
+  );
 
   // 有未保存修改时，关闭或刷新浏览器页签需要确认
   useEffect(() => {
@@ -116,33 +671,29 @@ export default function RolePermissionsContent({
     onBack();
   }
 
+  // 查找模块的查看权限（不区分状态）
+  function findListPermission(module: string) {
+    return data.permissions.find(
+      (item) => item.code === `${module}:list`
+    );
+  }
+
+  // 查看权限不可用时给出提示并阻止勾选
+  function blockUnavailableListPermission(module: string) {
+    toast.warning(
+      `「${getModuleLabel(module)}」模块的查看权限当前不可用，请先处理权限目录后再配置该模块的操作权限。`
+    );
+  }
+
   // 单项选择，勾选操作权限时自动补齐当前模块的查看权限
   function handlePermissionChange(
     permission: PermissionItem,
     checked: boolean
   ) {
-    setSelectedIds((previous) => {
-      const next = new Set(previous);
+    if (!checked) {
+      setSelectedIds((previous) => {
+        const next = new Set(previous);
 
-      if (checked) {
-        // 停用的权限不能重新授权
-        if (permission.status !== "active") {
-          return previous;
-        }
-
-        next.add(permission.id);
-
-        // 操作权限依赖同模块的 list 权限
-        const listPermission = data.permissions.find(
-          (item) =>
-            item.code === `${permission.module}:list` &&
-            item.status === "active"
-        );
-
-        if (listPermission) {
-          next.add(listPermission.id);
-        }
-      } else {
         next.delete(permission.id);
 
         // 取消查看权限时，同时取消该模块的其他权限
@@ -157,6 +708,41 @@ export default function RolePermissionsContent({
               next.delete(item.id);
             });
         }
+
+        return Array.from(next);
+      });
+
+      return;
+    }
+
+    // 停用的权限不能重新授权
+    if (permission.status !== "active") {
+      return;
+    }
+
+    const listPermission = findListPermission(
+      permission.module
+    );
+
+    const isListPermission =
+      permission.code === `${permission.module}:list`;
+
+    // 查看权限已停用或不存在时，直接阻止勾选
+    if (
+      !isListPermission &&
+      (!listPermission || listPermission.status !== "active")
+    ) {
+      blockUnavailableListPermission(permission.module);
+      return;
+    }
+
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+
+      next.add(permission.id);
+
+      if (listPermission) {
+        next.add(listPermission.id);
       }
 
       return Array.from(next);
@@ -168,6 +754,23 @@ export default function RolePermissionsContent({
     permissions: PermissionItem[],
     checked: boolean
   ) {
+    if (checked) {
+      // 模块的查看权限不可用时，全选同样会产生依赖缺失
+      const listPermission = findListPermission(
+        permissions[0]?.module ?? ""
+      );
+
+      if (
+        !listPermission ||
+        listPermission.status !== "active"
+      ) {
+        blockUnavailableListPermission(
+          permissions[0]?.module ?? ""
+        );
+        return;
+      }
+    }
+
     setSelectedIds((previous) => {
       const next = new Set(previous);
 
@@ -186,6 +789,13 @@ export default function RolePermissionsContent({
 
       return Array.from(next);
     });
+  }
+
+  // 切换模块时退出搜索和筛选，恢复模块视图
+  function handleSelectModule(module: string) {
+    setActiveModule(module);
+    setKeyword("");
+    setFilter("all");
   }
 
   // 保存权限差异
@@ -224,6 +834,7 @@ export default function RolePermissionsContent({
         );
       }
     } catch (error) {
+      // 保存失败保留当前勾选状态，仅提示原因
       toast.error(
         error instanceof Error
           ? error.message
@@ -235,7 +846,7 @@ export default function RolePermissionsContent({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* 页面标题 */}
       <div className="space-y-3">
         <div>
@@ -266,7 +877,7 @@ export default function RolePermissionsContent({
         </div>
       </div>
 
-      {/* 当前阶段说明 */}
+      {/* 页面说明 */}
       <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
         当前角色权限已接入系统菜单、路由、按钮及数据库访问控制。修改权限并保存后，相关授权将在权限刷新后生效。部分尚未开发的业务模块暂未接入权限控制。
       </div>
@@ -292,180 +903,69 @@ export default function RolePermissionsContent({
         </div>
       )}
 
-      {/* 权限统计和保存 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Badge variant="secondary">
-          已配置 {selectedIds.length} 项权限
-        </Badge>
+      <PermissionToolbar
+        keyword={keyword}
+        filter={filter}
+        resultCount={resultCount}
+        onKeywordChange={setKeyword}
+        onFilterChange={setFilter}
+      />
 
-        <Button
-          disabled={
-            isSuperAdmin ||
-            !hasChanged ||
-            saving
+      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <PermissionModuleList
+          modules={moduleStats}
+          activeModule={activeModule}
+          searching={searching}
+          totalAll={totalActive}
+          grantedAll={
+            moduleStats.reduce(
+              (total, item) => total + item.granted,
+              0
+            )
           }
-          onClick={() => void handleSave()}
-        >
-          <Save />
-          {saving ? "正在保存..." : "保存权限"}
-        </Button>
-      </div>
+          onSelect={handleSelectModule}
+        />
 
-      {/* 权限模块 */}
-      <div className="space-y-4">
-        {groupedPermissions.length === 0 ? (
-          <div className="rounded-lg border py-12 text-center text-sm text-muted-foreground">
-            暂无权限目录
-          </div>
-        ) : (
-          groupedPermissions.map(([module, permissions]) => {
-            const activePermissions = permissions.filter(
-              (item) => item.status === "active"
-            );
-
-            const selectedActiveCount =
-              activePermissions.filter((item) =>
-                selectedSet.has(item.id)
-              ).length;
-
-            const allChecked =
-              activePermissions.length > 0 &&
-              selectedActiveCount === activePermissions.length;
-
-            const indeterminate =
-              selectedActiveCount > 0 && !allChecked;
-
-            return (
-              <section
+        <div className="min-w-0 space-y-4">
+          {data.permissions.length === 0 ? (
+            <div className="rounded-lg border py-12 text-center text-sm text-muted-foreground">
+              暂无权限目录
+            </div>
+          ) : visibleGroups.length === 0 ? (
+            <div className="rounded-lg border py-12 text-center text-sm text-muted-foreground">
+              没有符合条件的权限
+            </div>
+          ) : (
+            visibleGroups.map(([module, permissions]) => (
+              <PermissionModulePanel
                 key={module}
-                className="overflow-hidden rounded-lg border bg-card"
-              >
-                {/* 模块标题 */}
-                <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-3">
-                  <Checkbox
-                    checked={allChecked}
-                    indeterminate={indeterminate}
-                    disabled={
-                      isSuperAdmin ||
-                      saving ||
-                      activePermissions.length === 0
-                    }
-                    onCheckedChange={(checked) =>
-                      handleModuleChange(
-                        permissions,
-                        checked === true
-                      )
-                    }
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">
-                      {permissionModuleLabels[module] ?? module}
-                    </div>
-
-                    <div className="text-xs text-muted-foreground">
-                      {module}
-                    </div>
-                  </div>
-
-                  <span className="text-xs text-muted-foreground">
-                    已选 {selectedActiveCount} / {activePermissions.length}
-                  </span>
-                </div>
-
-                {/* 权限列表 */}
-                <div className="divide-y">
-                  {permissions.map((permission) => {
-                    const checked = selectedSet.has(
-                      permission.id
-                    );
-
-                    const disabled =
-                      isSuperAdmin ||
-                      saving ||
-                      (permission.status !== "active" && !checked);
-
-                    return (
-                      <label
-                        key={permission.id}
-                        className={`flex items-center gap-3 px-4 py-3 ${
-                          disabled
-                            ? "cursor-not-allowed opacity-60"
-                            : "cursor-pointer hover:bg-muted/40"
-                        }`}
-                      >
-                        <Checkbox
-                          checked={checked}
-                          disabled={disabled}
-                          onCheckedChange={(value) =>
-                            handlePermissionChange(
-                              permission,
-                              value === true
-                            )
-                          }
-                        />
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-medium">
-                              {permission.name}
-                            </span>
-
-                            {checked && (
-                              <Badge variant="secondary">
-                                已授权
-                              </Badge>
-                            )}
-
-                            {permission.status === "disabled" && (
-                              <Badge variant="outline">
-                                已停用
-                              </Badge>
-                            )}
-                          </div>
-
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {permission.code}
-                          </div>
-
-                          {permission.description && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {permission.description}
-                            </p>
-                          )}
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })
-        )}
+                module={module}
+                permissions={permissions}
+                fullPermissions={
+                  groupedPermissions.find(
+                    ([item]) => item === module
+                  )?.[1] ?? permissions
+                }
+                selectedSet={selectedSet}
+                readOnly={isSuperAdmin}
+                saving={saving}
+                emptyHint="当前筛选条件下没有匹配的权限"
+                onToggle={handlePermissionChange}
+                onToggleModule={handleModuleChange}
+              />
+            ))
+          )}
+        </div>
       </div>
 
-      {/* 页面底部操作 */}
-      <div className="flex justify-end gap-2 border-t pt-4">
-        <Button
-          variant="outline"
-          disabled={saving}
-          onClick={requestLeave}
-        >
-          取消
-        </Button>
-
-        <Button
-          disabled={
-            isSuperAdmin ||
-            !hasChanged ||
-            saving
-          }
-          onClick={() => void handleSave()}
-        >
-          <Save />
-          {saving ? "正在保存..." : "保存权限"}
-        </Button>
-      </div>
+      <PermissionSaveBar
+        count={selectedIds.length}
+        hasChanged={hasChanged}
+        saving={saving}
+        readOnly={isSuperAdmin}
+        onCancel={requestLeave}
+        onSave={() => void handleSave()}
+      />
 
       {/* 离开页面确认 */}
       <ConfirmDialog
