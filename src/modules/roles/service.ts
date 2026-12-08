@@ -1,6 +1,9 @@
 import { cloudbase } from "@/lib/cloudbase";
 
-import { isUniqueViolation } from "@/lib/db-utils";
+import {
+  isUniqueViolation,
+  type RdbRpcClient,
+} from "@/lib/db-utils";
 import { uuidSchema } from "@/lib/validation";
 import {
   roleFormSchema,
@@ -24,6 +27,8 @@ import type {
   RoleMemberItem,
   RoleMemberListParams,
   RoleSummary,
+  PermissionItem,
+  RolePermissionPageData,
 } from "./types";
 
 // 查询角色列表
@@ -248,7 +253,7 @@ export async function changeRoleStatus(
 }
 
 // 查询成员管理页面需要的角色信息
-export async function getRoleForMembers(
+export async function getRoleSummary(
   id: string
 ): Promise<RoleSummary | null> {
   const roleId = roleIdSchema.parse(id);
@@ -257,7 +262,7 @@ export async function getRoleForMembers(
 
   const { data, error } = await db
     .from("roles")
-    .select("id, name, description")
+    .select("id, code, name, description, status")
     .eq("id", roleId)
     .maybeSingle();
 
@@ -568,5 +573,108 @@ export async function removeRoleMember(
 
   if (remaining) {
     throw new Error("成员关系不存在或无权操作");
+  }
+}
+
+export async function getRolePermissionPageData(
+  id: string
+): Promise<RolePermissionPageData | null> {
+  const roleId = roleIdSchema.parse(id);
+
+  const db = cloudbase.rdb();
+
+  const role = await getRoleSummary(roleId);
+
+  if (!role) {
+    return null;
+  }
+
+  const [permissionResult, relationResult] =
+    await Promise.all([
+      db
+        .from("permissions")
+        .select(
+          "id, code, name, description, module, sort_order, status"
+        )
+        .order("module", { ascending: true })
+        .order("sort_order", { ascending: true })
+        .order("code", { ascending: true }),
+
+      db
+        .from("role_permissions")
+        .select("permission_id")
+        .eq("role_id", roleId),
+    ]);
+
+  if (permissionResult.error) {
+    throw new Error(permissionResult.error.message);
+  }
+
+  if (relationResult.error) {
+    throw new Error(relationResult.error.message);
+  }
+
+  return {
+    role,
+    permissions: (permissionResult.data ?? []) as PermissionItem[],
+    selectedPermissionIds: (
+      relationResult.data ?? []
+    ).map((item) => item.permission_id as string),
+  };
+}
+
+export async function saveRolePermissions(
+  roleId: string,
+  addIds: string[],
+  removeIds: string[]
+): Promise<void> {
+  const parsedRoleId = roleIdSchema.parse(roleId);
+
+  const uniqueAddIds = Array.from(new Set(addIds));
+  const uniqueRemoveIds = Array.from(new Set(removeIds));
+
+  const db = cloudbase.rdb() as unknown as RdbRpcClient;
+
+  const { error } = await db.rpc(
+    "save_role_permissions",
+    {
+      p_role_id: parsedRoleId,
+      p_add_ids: uniqueAddIds,
+      p_remove_ids: uniqueRemoveIds,
+    }
+  );
+
+  if (error) {
+    const message = error.message;
+
+    if (message.includes("ROLE_PERMISSION_FORBIDDEN")) {
+      throw new Error("没有分配角色权限的操作权限");
+    }
+
+    if (message.includes("ROLE_NOT_FOUND")) {
+      throw new Error("角色不存在，请刷新页面后重试");
+    }
+
+    if (message.includes("SUPER_ADMIN_PERMISSION_PROTECTED")) {
+      throw new Error("超级管理员的权限不可修改");
+    }
+
+    if (message.includes("CANNOT_GRANT_UNHELD_PERMISSION")) {
+      throw new Error("不能分配自己当前不拥有的权限");
+    }
+
+    if (message.includes("INVALID_OR_DISABLED_PERMISSION")) {
+      throw new Error("新增权限不存在或已经停用，请刷新页面");
+    }
+
+    if (message.includes("CONFLICTING_PERMISSION_CHANGES")) {
+      throw new Error("同一项权限不能同时新增和移除");
+    }
+
+    if (message.includes("TOO_MANY_PERMISSION_CHANGES")) {
+      throw new Error("本次权限变更数量超过限制");
+    }
+
+    throw new Error(message);
   }
 }

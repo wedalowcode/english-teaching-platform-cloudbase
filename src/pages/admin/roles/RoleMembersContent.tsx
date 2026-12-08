@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { useListQuery } from "@/hooks/useListQuery";
 
 import {
-  getRoleForMembers,
+  getRoleSummary,
   getRoleMemberList,
   removeRoleMember,
 } from "@/modules/roles/service";
@@ -124,7 +124,7 @@ export default function RoleMembersContent({
       setLoadError(false);
 
       try {
-        const result = await getRoleForMembers(id);
+        const result = await getRoleSummary(id);
 
         if (cancelled) return;
 

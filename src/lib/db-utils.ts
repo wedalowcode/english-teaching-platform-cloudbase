@@ -14,3 +14,16 @@ export function isUniqueViolation(error: {
     /duplicate key|unique/i.test(error.message)
   );
 }
+
+// cloudbase.rdb() 的类型被声明成了 MySQL 客户端（IMySqlClient），
+// 但运行时返回的其实是 PG 客户端（PostgrestClient，支持 rpc），
+// 这里按运行时实际的接口收窄
+export type RdbRpcClient = {
+  rpc: <T>(
+    fn: string,
+    args?: Record<string, unknown>
+  ) => Promise<{
+    data: T | null;
+    error: { message: string } | null;
+  }>;
+};

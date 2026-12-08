@@ -5,7 +5,7 @@ import { Navigate, type RouteObject } from "react-router";
 import AdminLayout from "@/components/layout/AdminLayout";
 
 import { GuestOnly, RequireAuth } from "@/components/auth/AuthGuard";
-
+import RequirePermission from "@/components/auth/RequirePermission";
 // 登录和注册页面
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 
@@ -32,6 +32,10 @@ const RoleEditPage = lazy(() => import("@/pages/admin/roles/RoleEditPage"));
 
 const RoleMembersPage = lazy(
   () => import("@/pages/admin/roles/RoleMembersPage"),
+);
+
+const RolePermissionsPage = lazy(
+  () => import("@/pages/admin/roles/RolePermissionsPage"),
 );
 // 路由配置
 export const routes: RouteObject[] = [
@@ -97,6 +101,14 @@ export const routes: RouteObject[] = [
           {
             path: "roles/:id/members",
             element: <RoleMembersPage />,
+          },
+          {
+            path: "roles/:id/permissions",
+            element: (
+              <RequirePermission code="roles:assign_permissions">
+                <RolePermissionsPage />
+              </RequirePermission>
+            ),
           },
           {
             path: "customers",

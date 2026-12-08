@@ -4,8 +4,9 @@ import { useNavigate } from "react-router";
 
 import { toast } from "sonner";
 
-import { Ban, CheckCircle2, Pencil, Users } from "lucide-react";
+import { Ban, CheckCircle2, KeyRound, Pencil, Users } from "lucide-react";
 
+import { usePermissions } from "@/contexts/PermissionContext";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 
 import RowActionsMenu from "@/components/common/RowActionsMenu";
@@ -26,6 +27,9 @@ export default function RoleRowActions({
   onChanged,
 }: RoleRowActionsProps) {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+
+  const canAssignPermissions = can("roles:assign_permissions");
 
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -96,6 +100,13 @@ export default function RoleRowActions({
               label: "管理成员",
               icon: Users,
               onSelect: () => navigate(`/admin/roles/${role.id}/members`),
+            },
+            {
+              key: "permissions",
+              label: "分配权限",
+              icon: KeyRound,
+              hidden: !canAssignPermissions,
+              onSelect: () => navigate(`/admin/roles/${role.id}/permissions`),
             },
           ]}
         />

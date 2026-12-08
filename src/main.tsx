@@ -12,6 +12,10 @@ import {
   BusinessUserProvider,
 } from "@/contexts/BusinessUserContext";
 
+import {
+  PermissionProvider,
+} from "@/contexts/PermissionContext";
+
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -19,7 +23,9 @@ createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <AuthProvider>
         <BusinessUserProvider>
-          <App />
+          <PermissionProvider>
+            <App />
+          </PermissionProvider>
         </BusinessUserProvider>
       </AuthProvider>
     </BrowserRouter>

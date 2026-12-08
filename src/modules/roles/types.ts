@@ -31,8 +31,10 @@ export type RoleDetail = Pick<
 // 成员管理页面使用的角色摘要
 export type RoleSummary = {
   id: string;
+  code: string;
   name: string;
   description: string | null;
+  status: RoleStatus;
 };
 
 // 角色成员列表
@@ -70,4 +72,22 @@ export type RoleMemberCandidateParams = {
   keyword: string;
   page: number;
   pageSize: number;
+};
+
+export type PermissionStatus = "active" | "disabled";
+
+export type PermissionItem = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  module: string;
+  sort_order: number;
+  status: PermissionStatus;
+};
+
+export type RolePermissionPageData = {
+  role: RoleSummary;
+  permissions: PermissionItem[];
+  selectedPermissionIds: string[];
 };
