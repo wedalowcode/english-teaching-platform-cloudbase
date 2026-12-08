@@ -1,22 +1,28 @@
 import {
   LayoutDashboard,
-  Users,
-  Handshake,
-  GraduationCap,
-  BookOpen,
-  CalendarDays,
-  Wallet,
   ShieldCheck,
   Shield,
 } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 
-export type MenuItem = {
+import type { PermissionCode } from "@/modules/permissions/constants";
+
+type MenuBase = {
   title: string;
   href: string;
   icon: LucideIcon;
 };
+
+export type MenuItem =
+  | (MenuBase & {
+      permissionCode: PermissionCode;
+      public?: never;
+    })
+  | (MenuBase & {
+      public: true;
+      permissionCode?: never;
+    });
 
 export type MenuGroup = {
   title: string;
@@ -31,47 +37,13 @@ export const adminMenuGroups: MenuGroup[] = [
         title: "数据概览",
         href: "/admin",
         icon: LayoutDashboard,
+        public: true,
       },
     ],
   },
   {
     title: "业务管理",
     items: [
-      {
-        title: "客户管理",
-        href: "/admin/customers",
-        icon: Users,
-      },
-      {
-        title: "代理管理",
-        href: "/admin/agents",
-        icon: Handshake,
-      },
-      {
-        title: "学员管理",
-        href: "/admin/students",
-        icon: GraduationCap,
-      },
-      {
-        title: "教师管理",
-        href: "/admin/teachers",
-        icon: Users,
-      },
-      {
-        title: "课程管理",
-        href: "/admin/courses",
-        icon: BookOpen,
-      },
-      {
-        title: "课时管理",
-        href: "/admin/lessons",
-        icon: CalendarDays,
-      },
-      {
-        title: "财务管理",
-        href: "/admin/finance",
-        icon: Wallet,
-      },
     ],
   },
   {
@@ -81,16 +53,13 @@ export const adminMenuGroups: MenuGroup[] = [
         title: "用户管理",
         href: "/admin/users",
         icon: ShieldCheck,
+        permissionCode: "users:list",
       },
       {
         title: "角色管理",
         href: "/admin/roles",
         icon: Shield,
-      },
-      {
-        title: "日志管理",
-        href: "/admin/logs",
-        icon: Shield,
+        permissionCode: "roles:list",
       },
     ],
   },

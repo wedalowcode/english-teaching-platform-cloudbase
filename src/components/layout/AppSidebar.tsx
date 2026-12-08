@@ -14,13 +14,23 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 
+import { Button } from "@/components/ui/button";
+
 import { adminMenuGroups } from "@/config/menu";
 
-import { useBusinessUser } from "@/contexts/BusinessUserContext";
+import { usePermissions } from "@/contexts/PermissionContext";
 
 export default function AppSidebar() {
   const location = useLocation();
-  const { businessUser } = useBusinessUser();
+
+  const {
+    can,
+    loading,
+    error,
+    hasRole,
+    refresh,
+  } = usePermissions();
+
   function isMenuActive(href: string) {
     if (href === "/admin") {
       return location.pathname === "/admin";
@@ -30,6 +40,16 @@ export default function AppSidebar() {
       location.pathname === href || location.pathname.startsWith(`${href}/`)
     );
   }
+
+  // 默认拒绝：只有声明为 public 或拥有对应权限的菜单才显示
+  const visibleGroups = adminMenuGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        item.public ? true : can(item.permissionCode)
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <Sidebar collapsible="icon">
@@ -51,15 +71,38 @@ export default function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {adminMenuGroups
-          .filter((group) => {
-            if (group.title === "系统管理") {
-              return businessUser?.is_admin === true;
-            }
+        {loading && (
+          <div className="p-4 text-sm text-muted-foreground">
+            正在加载权限...
+          </div>
+        )}
 
-            return true;
-          })
-          .map((group) => (
+        {!loading && error && (
+          <div className="space-y-2 p-4">
+            <p className="text-sm text-destructive">
+              权限加载失败，请重试。
+            </p>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refresh()}
+            >
+              重新加载
+            </Button>
+          </div>
+        )}
+
+        {!loading && !error && !hasRole && (
+          <div className="p-4 text-sm text-muted-foreground">
+            当前账号尚未分配角色，请联系管理员。
+          </div>
+        )}
+
+        {!loading &&
+          !error &&
+          hasRole &&
+          visibleGroups.map((group) => (
             <SidebarGroup key={group.title}>
               <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
 

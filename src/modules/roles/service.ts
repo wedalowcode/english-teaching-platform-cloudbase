@@ -1,9 +1,6 @@
 import { cloudbase } from "@/lib/cloudbase";
 
-import {
-  isUniqueViolation,
-  type RdbRpcClient,
-} from "@/lib/db-utils";
+import { isUniqueViolation, type RdbRpcClient } from "@/lib/db-utils";
 import { uuidSchema } from "@/lib/validation";
 import {
   roleFormSchema,
@@ -33,7 +30,7 @@ import type {
 
 // 查询角色列表
 export async function getRoleList(
-  rawParams: RoleListParams
+  rawParams: RoleListParams,
 ): Promise<RoleListResult> {
   const params = roleListQuerySchema.parse(rawParams);
 
@@ -44,15 +41,13 @@ export async function getRoleList(
 
   let query = db
     .from("roles")
-    .select(
-      "id, code, name, description, status, is_system, created_at",
-      { count: "exact" }
-    );
+    .select("id, code, name, description, status, is_system, created_at", {
+      count: "exact",
+    });
 
   if (params.keyword) {
     query = query.or(
-      `name.ilike.%${params.keyword}%,` +
-        `code.ilike.%${params.keyword}%`
+      `name.ilike.%${params.keyword}%,` + `code.ilike.%${params.keyword}%`,
     );
   }
 
@@ -76,9 +71,7 @@ export async function getRoleList(
 }
 
 // 判断是哪个字段重复，依据是唯一索引的名字
-function getDuplicateField(error: {
-  message: string;
-}): "code" | "name" | null {
+function getDuplicateField(error: { message: string }): "code" | "name" | null {
   if (error.message.includes("roles_code_uq")) {
     return "code";
   }
@@ -101,7 +94,7 @@ export class RoleExistsError extends Error {
         ? "该角色编码已经存在"
         : field === "name"
           ? "该角色名称已经存在"
-          : "角色编码或名称已经存在"
+          : "角色编码或名称已经存在",
     );
 
     this.name = "RoleExistsError";
@@ -127,9 +120,7 @@ function throwIfProtected(error: { message: string }) {
 }
 
 // 新增角色
-export async function createRole(
-  rawData: RoleFormValues
-): Promise<void> {
+export async function createRole(rawData: RoleFormValues): Promise<void> {
   const data = roleFormSchema.parse(rawData);
 
   const db = cloudbase.rdb();
@@ -150,9 +141,7 @@ export async function createRole(
 }
 
 // 根据 ID 查询角色
-export async function getRoleById(
-  id: string
-): Promise<RoleDetail | null> {
+export async function getRoleById(id: string): Promise<RoleDetail | null> {
   // 地址栏里的 ID 不可信，不合法就当作角色不存在
   if (!roleIdSchema.safeParse(id).success) {
     return null;
@@ -176,7 +165,7 @@ export async function getRoleById(
 // 更新角色名称和描述
 export async function updateRole(
   id: string,
-  rawData: RoleUpdateValues
+  rawData: RoleUpdateValues,
 ): Promise<void> {
   const roleId = roleIdSchema.parse(id);
 
@@ -207,11 +196,7 @@ export async function updateRole(
   // 读回记录，确认更新确实生效
   const saved = await getRoleById(roleId);
 
-  if (
-    !saved ||
-    saved.name !== data.name ||
-    saved.description !== description
-  ) {
+  if (!saved || saved.name !== data.name || saved.description !== description) {
     throw new Error("角色不存在或无权修改");
   }
 }
@@ -219,16 +204,13 @@ export async function updateRole(
 // 启用或停用角色
 export async function changeRoleStatus(
   id: string,
-  status: RoleStatus
+  status: RoleStatus,
 ): Promise<void> {
   const roleId = roleIdSchema.parse(id);
 
   const db = cloudbase.rdb();
 
-  const { error } = await db
-    .from("roles")
-    .update({ status })
-    .eq("id", roleId);
+  const { error } = await db.from("roles").update({ status }).eq("id", roleId);
 
   if (error) {
     throwIfProtected(error);
@@ -253,9 +235,7 @@ export async function changeRoleStatus(
 }
 
 // 查询成员管理页面需要的角色信息
-export async function getRoleSummary(
-  id: string
-): Promise<RoleSummary | null> {
+export async function getRoleSummary(id: string): Promise<RoleSummary | null> {
   const roleId = roleIdSchema.parse(id);
 
   const db = cloudbase.rdb();
@@ -276,7 +256,7 @@ export async function getRoleSummary(
 // 查询角色成员列表
 export async function getRoleMemberList(
   id: string,
-  rawParams: RoleMemberListParams
+  rawParams: RoleMemberListParams,
 ): Promise<{
   items: RoleMemberItem[];
   total: number;
@@ -305,17 +285,16 @@ export async function getRoleMemberList(
           status
         )
       `,
-      { count: "exact" }
+      { count: "exact" },
     )
     .eq("role_id", roleId);
 
   if (params.keyword) {
     query = query.or(
-      `name.ilike.%${params.keyword}%,` +
-        `email.ilike.%${params.keyword}%`,
+      `name.ilike.%${params.keyword}%,` + `email.ilike.%${params.keyword}%`,
       {
         referencedTable: "users",
-      }
+      },
     );
   }
 
@@ -365,7 +344,7 @@ export async function getRoleMemberList(
 // 查询角色成员候选用户
 export async function getRoleMemberCandidates(
   id: string,
-  rawParams: RoleMemberCandidateParams
+  rawParams: RoleMemberCandidateParams,
 ): Promise<{
   items: RoleMemberCandidate[];
   total: number;
@@ -379,16 +358,13 @@ export async function getRoleMemberCandidates(
   const from = (params.page - 1) * params.pageSize;
   const to = from + params.pageSize - 1;
 
-  let query = db
-    .from("users")
-    .select("id, name, email, phone, status", {
-      count: "exact",
-    });
+  let query = db.from("users").select("id, name, email, phone, status", {
+    count: "exact",
+  });
 
   if (params.keyword) {
     query = query.or(
-      `name.ilike.%${params.keyword}%,` +
-        `email.ilike.%${params.keyword}%`
+      `name.ilike.%${params.keyword}%,` + `email.ilike.%${params.keyword}%`,
     );
   }
 
@@ -433,7 +409,7 @@ export async function getRoleMemberCandidates(
   }
 
   const memberIds = new Set(
-    (relations ?? []).map((item) => item.user_id as string)
+    (relations ?? []).map((item) => item.user_id as string),
   );
 
   return {
@@ -447,9 +423,7 @@ export async function getRoleMemberCandidates(
 
 export class RoleMemberDuplicateError extends Error {
   constructor() {
-    super(
-      "部分成员已被其他管理员同时添加，请刷新成员列表后重试"
-    );
+    super("部分成员已被其他管理员同时添加，请刷新成员列表后重试");
 
     this.name = "RoleMemberDuplicateError";
   }
@@ -457,7 +431,7 @@ export class RoleMemberDuplicateError extends Error {
 
 export async function addRoleMembers(
   roleId: string,
-  rawUserIds: string[]
+  rawUserIds: string[],
 ): Promise<number> {
   const parsed = addRoleMembersSchema.parse({
     roleId,
@@ -481,12 +455,10 @@ export async function addRoleMembers(
   }
 
   const existingIds = new Set(
-    (existing ?? []).map((item) => item.user_id as string)
+    (existing ?? []).map((item) => item.user_id as string),
   );
 
-  const newUserIds = userIds.filter(
-    (userId) => !existingIds.has(userId)
-  );
+  const newUserIds = userIds.filter((userId) => !existingIds.has(userId));
 
   if (newUserIds.length === 0) {
     throw new Error("所选用户已经全部加入该角色");
@@ -497,9 +469,7 @@ export async function addRoleMembers(
     user_id: userId,
   }));
 
-  const { error } = await db
-    .from("user_roles")
-    .insert(rows);
+  const { error } = await db.from("user_roles").insert(rows);
 
   if (error) {
     // 两个管理员可能同时添加同一个用户
@@ -520,7 +490,7 @@ export async function addRoleMembers(
 
 export async function removeRoleMember(
   roleId: string,
-  memberId: string
+  memberId: string,
 ): Promise<void> {
   const parsedRoleId = roleIdSchema.parse(roleId);
   const parsedMemberId = uuidSchema.parse(memberId);
@@ -577,7 +547,7 @@ export async function removeRoleMember(
 }
 
 export async function getRolePermissionPageData(
-  id: string
+  id: string,
 ): Promise<RolePermissionPageData | null> {
   const roleId = roleIdSchema.parse(id);
 
@@ -589,22 +559,16 @@ export async function getRolePermissionPageData(
     return null;
   }
 
-  const [permissionResult, relationResult] =
-    await Promise.all([
-      db
-        .from("permissions")
-        .select(
-          "id, code, name, description, module, sort_order, status"
-        )
-        .order("module", { ascending: true })
-        .order("sort_order", { ascending: true })
-        .order("code", { ascending: true }),
+  const [permissionResult, relationResult] = await Promise.all([
+    db
+      .from("permissions")
+      .select("id, code, name, description, module, sort_order, status")
+      .order("module", { ascending: true })
+      .order("sort_order", { ascending: true })
+      .order("code", { ascending: true }),
 
-      db
-        .from("role_permissions")
-        .select("permission_id")
-        .eq("role_id", roleId),
-    ]);
+    db.from("role_permissions").select("permission_id").eq("role_id", roleId),
+  ]);
 
   if (permissionResult.error) {
     throw new Error(permissionResult.error.message);
@@ -617,16 +581,16 @@ export async function getRolePermissionPageData(
   return {
     role,
     permissions: (permissionResult.data ?? []) as PermissionItem[],
-    selectedPermissionIds: (
-      relationResult.data ?? []
-    ).map((item) => item.permission_id as string),
+    selectedPermissionIds: (relationResult.data ?? []).map(
+      (item) => item.permission_id as string,
+    ),
   };
 }
 
 export async function saveRolePermissions(
   roleId: string,
   addIds: string[],
-  removeIds: string[]
+  removeIds: string[],
 ): Promise<void> {
   const parsedRoleId = roleIdSchema.parse(roleId);
 
@@ -635,14 +599,11 @@ export async function saveRolePermissions(
 
   const db = cloudbase.rdb() as unknown as RdbRpcClient;
 
-  const { error } = await db.rpc(
-    "save_role_permissions",
-    {
-      p_role_id: parsedRoleId,
-      p_add_ids: uniqueAddIds,
-      p_remove_ids: uniqueRemoveIds,
-    }
-  );
+  const { error } = await db.rpc("save_role_permissions", {
+    p_role_id: parsedRoleId,
+    p_add_ids: uniqueAddIds,
+    p_remove_ids: uniqueRemoveIds,
+  });
 
   if (error) {
     const message = error.message;
@@ -663,6 +624,10 @@ export async function saveRolePermissions(
       throw new Error("不能分配自己当前不拥有的权限");
     }
 
+    if (message.includes("PERMISSION_DEPENDENCY_VIOLATION")) {
+      throw new Error("操作权限必须同时拥有同模块的查看权限");
+    }
+
     if (message.includes("INVALID_OR_DISABLED_PERMISSION")) {
       throw new Error("新增权限不存在或已经停用，请刷新页面");
     }
@@ -675,6 +640,10 @@ export async function saveRolePermissions(
       throw new Error("本次权限变更数量超过限制");
     }
 
+    if (message.includes("PERMISSION_DEPENDENCY_VIOLATION")) {
+      throw new Error("操作权限必须同时拥有同模块的查看权限");
+    }
+    
     throw new Error(message);
   }
 }

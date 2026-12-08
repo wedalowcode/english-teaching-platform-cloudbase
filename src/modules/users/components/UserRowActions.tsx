@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button";
 
 import { BUSINESS_USER_STATUS } from "@/lib/business-user";
 
+import { usePermissions } from "@/contexts/PermissionContext";
+
 import ResetPasswordDialog from "@/modules/users/components/ResetPasswordDialog";
 
 import {
@@ -43,6 +45,8 @@ export default function UserRowActions({
   onChanged,
 }: UserRowActionsProps) {
   const navigate = useNavigate();
+
+  const { can } = usePermissions();
 
   // 菜单触发按钮的引用，弹窗关闭后把焦点还给它
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -121,17 +125,19 @@ export default function UserRowActions({
   return (
     <>
       <div className="flex items-center justify-end gap-1">
-        {/* 高频操作：编辑，始终显示 */}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() =>
-            navigate(`/admin/users/${user.id}/edit`)
-          }
-        >
-          <Pencil />
-          编辑
-        </Button>
+        {/* 高频操作：有编辑权限才显示 */}
+        {can("users:update") && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              navigate(`/admin/users/${user.id}/edit`)
+            }
+          >
+            <Pencil />
+            编辑
+          </Button>
+        )}
 
         {/* 其余操作：统一收纳到更多菜单 */}
         <RowActionsMenu
@@ -145,6 +151,7 @@ export default function UserRowActions({
               icon: Ban,
               destructive: true,
               hidden:
+                !can("users:set_status") ||
                 user.status !== BUSINESS_USER_STATUS.ACTIVE,
               onSelect: () => setStatusAction("disable"),
             },
@@ -153,6 +160,7 @@ export default function UserRowActions({
               label: "启用用户",
               icon: CheckCircle2,
               hidden:
+                !can("users:set_status") ||
                 user.status !== BUSINESS_USER_STATUS.DISABLED,
               onSelect: () => setStatusAction("enable"),
             },
@@ -163,6 +171,7 @@ export default function UserRowActions({
                 ? "重置密码（等待账号绑定）"
                 : "重置密码",
               icon: KeyRound,
+              hidden: !can("users:reset_password"),
               disabled: isPending,
               onSelect: () => setResetOpen(true),
             },

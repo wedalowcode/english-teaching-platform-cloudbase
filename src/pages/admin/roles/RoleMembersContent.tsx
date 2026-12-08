@@ -14,6 +14,8 @@ import DataTable, {
 
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 
+import { usePermissions } from "@/contexts/PermissionContext";
+
 import { Badge } from "@/components/ui/badge";
 
 import { Button } from "@/components/ui/button";
@@ -97,6 +99,8 @@ export default function RoleMembersContent({
   id: string;
 }) {
   const navigate = useNavigate();
+
+  const { can } = usePermissions();
 
   const [role, setRole] = useState<RoleSummary | null>(null);
 
@@ -232,10 +236,12 @@ export default function RoleMembersContent({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button onClick={() => setAddOpen(true)}>
-          <Plus />
-          添加成员
-        </Button>
+        {can("users:assign_role") && (
+          <Button onClick={() => setAddOpen(true)}>
+            <Plus />
+            添加成员
+          </Button>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -270,16 +276,18 @@ export default function RoleMembersContent({
         pageSize={list.pageSize}
         onPageChange={list.setPage}
         onPageSizeChange={list.changePageSize}
-        actions={(row) => (
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={removing}
-            onClick={() => setMemberToRemove(row)}
-          >
-            移除
-          </Button>
-        )}
+        actions={(row) =>
+          can("users:assign_role") ? (
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={removing}
+              onClick={() => setMemberToRemove(row)}
+            >
+              移除
+            </Button>
+          ) : null
+        }
       />
 
       <ConfirmDialog

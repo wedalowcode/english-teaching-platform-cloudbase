@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy, type ReactNode } from "react";
 
 import { Navigate, type RouteObject } from "react-router";
 
@@ -6,6 +6,9 @@ import AdminLayout from "@/components/layout/AdminLayout";
 
 import { GuestOnly, RequireAuth } from "@/components/auth/AuthGuard";
 import RequirePermission from "@/components/auth/RequirePermission";
+
+import type { PermissionCode } from "@/modules/permissions/constants";
+
 // 登录和注册页面
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 
@@ -37,6 +40,19 @@ const RoleMembersPage = lazy(
 const RolePermissionsPage = lazy(
   () => import("@/pages/admin/roles/RolePermissionsPage"),
 );
+
+// 给路由元素套一层权限守卫，避免每条路由重复写 JSX
+function guard(
+  code: PermissionCode | readonly PermissionCode[],
+  element: ReactNode
+) {
+  return (
+    <RequirePermission code={code}>
+      {element}
+    </RequirePermission>
+  );
+}
+
 // 路由配置
 export const routes: RouteObject[] = [
   {
@@ -73,41 +89,55 @@ export const routes: RouteObject[] = [
           },
           {
             path: "users",
-            element: <UserListPage />,
+            element: guard("users:list", <UserListPage />),
           },
           {
             path: "users/new",
-            element: <UserCreatePage />,
+            element: guard(
+              ["users:list", "users:create"],
+              <UserCreatePage />
+            ),
           },
           {
             path: "users/:id/edit",
-            element: <UserEditPage />,
+            element: guard(
+              ["users:list", "users:update"],
+              <UserEditPage />
+            ),
           },
           {
             path: "roles",
-            element: <RoleListPage />,
+            element: guard("roles:list", <RoleListPage />),
           },
 
           {
             path: "roles/new",
-            element: <RoleCreatePage />,
+            element: guard(
+              ["roles:list", "roles:create"],
+              <RoleCreatePage />
+            ),
           },
 
           {
             path: "roles/:id/edit",
-            element: <RoleEditPage />,
+            element: guard(
+              ["roles:list", "roles:update"],
+              <RoleEditPage />
+            ),
           },
 
           {
             path: "roles/:id/members",
-            element: <RoleMembersPage />,
+            element: guard(
+              ["roles:list", "users:list", "users:assign_role"],
+              <RoleMembersPage />
+            ),
           },
           {
             path: "roles/:id/permissions",
-            element: (
-              <RequirePermission code="roles:assign_permissions">
-                <RolePermissionsPage />
-              </RequirePermission>
+            element: guard(
+              ["roles:list", "roles:assign_permissions"],
+              <RolePermissionsPage />
             ),
           },
           {

@@ -42,7 +42,13 @@ class BusinessError extends Error {
   }
 }
 
-const ACTIONS = ["enable", "disable", "reset_password"];
+// 每个操作对应的权限点
+// 真正生效的权限判断在数据库端，这里只负责映射
+const ACTION_PERMISSIONS = {
+  enable: "users:set_status",
+  disable: "users:set_status",
+  reset_password: "users:reset_password",
+};
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -111,22 +117,25 @@ async function getOperatorUid() {
 
 // 验证调用者是有效管理员
 // 让 SQL 自己判断条件，只返回计数，不在 JS 里解析布尔值
-async function verifyOperator(manager, operatorUid) {
+async function verifyOperator(
+  manager,
+  operatorUid,
+  permissionCode
+) {
   const rows = await queryRows(
     manager,
     `
-      SELECT COUNT(*)::text
-      FROM public.users
-      WHERE auth_user_id = ${sqlLiteral(operatorUid)}
-        AND status = 'active'
-        AND is_admin IS TRUE
+      SELECT public.user_has_permission(
+        ${sqlLiteral(operatorUid)},
+        ${sqlLiteral(permissionCode)}
+      )::text
     `
   );
 
-  const count = Number(rows[0]?.[0] ?? 0);
+  const allowed = rows[0]?.[0] === "true";
 
-  if (count !== 1) {
-    throw new BusinessError("当前账号没有管理员操作权限");
+  if (!allowed) {
+    throw new BusinessError("当前账号没有执行此操作的权限");
   }
 }
 
@@ -138,8 +147,7 @@ async function getTargetUser(manager, userId) {
       SELECT
         id::text,
         auth_user_id,
-        status::text,
-        (is_admin IS TRUE)::text
+        status::text
       FROM public.users
       WHERE id = ${sqlLiteral(userId)}::uuid
       LIMIT 1
@@ -150,7 +158,7 @@ async function getTargetUser(manager, userId) {
     throw new BusinessError("目标用户不存在");
   }
 
-  const [id, authUserId, status, isAdmin] = rows[0];
+  const [id, authUserId, status] = rows[0];
 
   if (!authUserId) {
     throw new BusinessError(
@@ -166,7 +174,6 @@ async function getTargetUser(manager, userId) {
     id,
     authUserId,
     status,
-    isAdmin: isAdmin === "true",
   };
 }
 
@@ -228,26 +235,42 @@ async function writeOperationLog(
 // ---------- 启用和禁用 ----------
 // 友好提示：真正的保证来自数据库触发器
 async function checkLastAdmin(manager, targetUser) {
-  if (!targetUser.isAdmin) {
-    return;
-  }
-
   const rows = await queryRows(
     manager,
     `
-      SELECT COUNT(*)::text
-      FROM public.users
-      WHERE status = 'active'
-        AND is_admin IS TRUE
-        AND auth_user_id IS NOT NULL
+      SELECT
+        EXISTS (
+          SELECT 1
+          FROM public.user_roles ur
+          JOIN public.roles r ON r.id = ur.role_id
+          WHERE ur.user_id = ${sqlLiteral(targetUser.id)}::uuid
+            AND r.code = 'super_admin'
+        )::text AS is_super_admin,
+        (
+          SELECT COUNT(*)::text
+          FROM public.users u
+          JOIN public.user_roles ur2
+            ON ur2.user_id = u.id
+          JOIN public.roles r2
+            ON r2.id = ur2.role_id
+          WHERE r2.code = 'super_admin'
+            AND u.status = 'active'
+            AND r2.status = 'active'
+            AND u.auth_user_id IS NOT NULL
+        ) AS active_super_admin_count
     `
   );
 
-  const activeAdminCount = Number(rows[0]?.[0] ?? 0);
+  const [isSuperAdmin, activeCount] = rows[0] ?? [];
 
-  if (activeAdminCount <= 1) {
+  // 目标用户不属于超级管理员，不需要保护
+  if (isSuperAdmin !== "true") {
+    return;
+  }
+
+  if (Number(activeCount ?? 0) <= 1) {
     throw new BusinessError(
-      "当前用户是最后一个正常管理员，不能禁用"
+      "当前用户是最后一个有效超级管理员，不能禁用"
     );
   }
 }
@@ -364,12 +387,12 @@ async function changeStatus(
       }
     }
 
-    // 数据库触发器拒绝了禁用最后一个管理员
+    // 数据库触发器拒绝了禁用最后一个有效超级管理员
     if (
-      String(error?.message ?? "").includes("LAST_ACTIVE_ADMIN")
+      String(error?.message ?? "").includes("LAST_SUPER_ADMIN")
     ) {
       throw new BusinessError(
-        "当前用户是最后一个正常管理员，不能禁用"
+        "当前用户是最后一个有效超级管理员，不能禁用"
       );
     }
 
@@ -418,7 +441,9 @@ async function handleRequest(event) {
   const { action, userId, password } = event ?? {};
 
   // 1. 先做不需要访问外部系统的参数校验
-  if (!ACTIONS.includes(action)) {
+  const permissionCode = ACTION_PERMISSIONS[action];
+
+  if (!permissionCode) {
     throw new BusinessError("不支持的操作");
   }
 
@@ -430,12 +455,16 @@ async function handleRequest(event) {
     validatePassword(password);
   }
 
-  // 2. 获取真实调用者，并验证管理员权限
+  // 2. 获取真实调用者，并验证对应权限
   const operatorUid = await getOperatorUid();
 
   const manager = await getManager();
 
-  await verifyOperator(manager, operatorUid);
+  await verifyOperator(
+    manager,
+    operatorUid,
+    permissionCode
+  );
 
   // 3. 查询目标用户
   const targetUser = await getTargetUser(manager, userId);

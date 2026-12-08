@@ -29,8 +29,6 @@ export default function RoleRowActions({
   const navigate = useNavigate();
   const { can } = usePermissions();
 
-  const canAssignPermissions = can("roles:assign_permissions");
-
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
 
   // 等待确认的目标状态
@@ -63,19 +61,37 @@ export default function RoleRowActions({
   return (
     <>
       <div className="flex items-center justify-end gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate(`/admin/roles/${role.id}/edit`)}
-        >
-          <Pencil />
-          编辑
-        </Button>
+        {can("roles:update") && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(`/admin/roles/${role.id}/edit`)}
+          >
+            <Pencil />
+            编辑
+          </Button>
+        )}
 
         <RowActionsMenu
           triggerRef={menuTriggerRef}
           disabled={changing}
           actions={[
+            {
+              key: "members",
+              label: "管理成员",
+              icon: Users,
+              hidden: !can("users:assign_role"),
+              onSelect: () =>
+                navigate(`/admin/roles/${role.id}/members`),
+            },
+            {
+              key: "permissions",
+              label: "分配权限",
+              icon: KeyRound,
+              hidden: !can("roles:assign_permissions"),
+              onSelect: () =>
+                navigate(`/admin/roles/${role.id}/permissions`),
+            },
             {
               key: "disable",
               // 内置角色永远不能停用，显示为禁用并写明原因
@@ -84,29 +100,21 @@ export default function RoleRowActions({
                 : "停用角色",
               icon: Ban,
               destructive: true,
+              separatorBefore: true,
               disabled: role.is_system,
-              hidden: role.status !== "active",
+              hidden:
+                !can("roles:set_status") ||
+                role.status !== "active",
               onSelect: () => setNextStatus("disabled"),
             },
             {
               key: "enable",
               label: "启用角色",
               icon: CheckCircle2,
-              hidden: role.status !== "disabled",
+              hidden:
+                !can("roles:set_status") ||
+                role.status !== "disabled",
               onSelect: () => setNextStatus("active"),
-            },
-            {
-              key: "members",
-              label: "管理成员",
-              icon: Users,
-              onSelect: () => navigate(`/admin/roles/${role.id}/members`),
-            },
-            {
-              key: "permissions",
-              label: "分配权限",
-              icon: KeyRound,
-              hidden: !canAssignPermissions,
-              onSelect: () => navigate(`/admin/roles/${role.id}/permissions`),
             },
           ]}
         />

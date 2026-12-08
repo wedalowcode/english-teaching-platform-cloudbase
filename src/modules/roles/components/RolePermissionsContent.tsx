@@ -183,7 +183,14 @@ export default function RolePermissionsContent({
 
       toast.success("角色权限保存成功");
 
-      await onSaved();
+      // 保存已经成功，刷新失败不能提示成"保存失败"
+      try {
+        await onSaved();
+      } catch {
+        toast.warning(
+          "角色权限保存成功，但当前权限刷新失败，请重新加载。"
+        );
+      }
     } catch (error) {
       toast.error(
         error instanceof Error

@@ -10,3 +10,19 @@ export const permissionModuleLabels: Record<string, string> = {
   lessons: "课时管理",
   finance: "财务管理",
 };
+
+// 系统中的全部权限编码
+// 菜单、按钮、路由和 Service 层都只接受这里的值
+export type PermissionCode =
+  | "users:list"
+  | "users:create"
+  | "users:update"
+  | "users:set_status"
+  | "users:reset_password"
+  | "users:assign_role"
+  | "roles:list"
+  | "roles:create"
+  | "roles:update"
+  | "roles:set_status"
+  | "roles:assign_permissions"
+  | "permissions:list";

@@ -16,6 +16,8 @@ import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
 
 import { useListQuery } from "@/hooks/useListQuery";
 
+import { usePermissions } from "@/contexts/PermissionContext";
+
 import { getUserList } from "@/modules/users/service";
 
 import type { UserListItem } from "@/modules/users/types";
@@ -88,6 +90,8 @@ const columns: DataTableColumn<UserListItem>[] = [
 export default function UserListPage() {
   const navigate = useNavigate();
 
+  const { can } = usePermissions();
+
   const list = useListQuery<UserListItem>(
     getUserList,
     "用户列表加载失败"
@@ -151,10 +155,12 @@ export default function UserListPage() {
       </div>
 
       <div className="flex justify-end">
-        <Button onClick={() => navigate("/admin/users/new")}>
-          <Plus />
-          新增用户
-        </Button>
+        {can("users:create") && (
+          <Button onClick={() => navigate("/admin/users/new")}>
+            <Plus />
+            新增用户
+          </Button>
+        )}
       </div>
 
       <DataTable
