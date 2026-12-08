@@ -116,21 +116,50 @@ export default function RolePermissionsContent({
     onBack();
   }
 
-  // 单项选择
+  // 单项选择，勾选操作权限时自动补齐当前模块的查看权限
   function handlePermissionChange(
-    permissionId: string,
+    permission: PermissionItem,
     checked: boolean
   ) {
     setSelectedIds((previous) => {
+      const next = new Set(previous);
+
       if (checked) {
-        return previous.includes(permissionId)
-          ? previous
-          : [...previous, permissionId];
+        // 停用的权限不能重新授权
+        if (permission.status !== "active") {
+          return previous;
+        }
+
+        next.add(permission.id);
+
+        // 操作权限依赖同模块的 list 权限
+        const listPermission = data.permissions.find(
+          (item) =>
+            item.code === `${permission.module}:list` &&
+            item.status === "active"
+        );
+
+        if (listPermission) {
+          next.add(listPermission.id);
+        }
+      } else {
+        next.delete(permission.id);
+
+        // 取消查看权限时，同时取消该模块的其他权限
+        if (
+          permission.code === `${permission.module}:list`
+        ) {
+          data.permissions
+            .filter(
+              (item) => item.module === permission.module
+            )
+            .forEach((item) => {
+              next.delete(item.id);
+            });
+        }
       }
 
-      return previous.filter(
-        (id) => id !== permissionId
-      );
+      return Array.from(next);
     });
   }
 
@@ -139,17 +168,20 @@ export default function RolePermissionsContent({
     permissions: PermissionItem[],
     checked: boolean
   ) {
-    const activeIds = permissions
-      .filter((item) => item.status === "active")
-      .map((item) => item.id);
-
     setSelectedIds((previous) => {
       const next = new Set(previous);
 
       if (checked) {
-        activeIds.forEach((id) => next.add(id));
+        permissions
+          .filter((item) => item.status === "active")
+          .forEach((item) => {
+            next.add(item.id);
+          });
       } else {
-        activeIds.forEach((id) => next.delete(id));
+        // 取消全选时清除该模块全部授权，包括已停用的权限
+        permissions.forEach((item) => {
+          next.delete(item.id);
+        });
       }
 
       return Array.from(next);
@@ -236,7 +268,7 @@ export default function RolePermissionsContent({
 
       {/* 当前阶段说明 */}
       <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-        当前正在配置角色与权限的关联关系。权限配置尚未接入菜单、路由和业务数据访问控制，保存后不会立即改变用户实际能够访问的页面和功能。
+        当前角色权限已接入系统菜单、路由、按钮及数据库访问控制。修改权限并保存后，相关授权将在权限刷新后生效。部分尚未开发的业务模块暂未接入权限控制。
       </div>
 
       {/* 角色停用提示 */}
@@ -351,7 +383,7 @@ export default function RolePermissionsContent({
                     const disabled =
                       isSuperAdmin ||
                       saving ||
-                      permission.status !== "active";
+                      (permission.status !== "active" && !checked);
 
                     return (
                       <label
@@ -367,7 +399,7 @@ export default function RolePermissionsContent({
                           disabled={disabled}
                           onCheckedChange={(value) =>
                             handlePermissionChange(
-                              permission.id,
+                              permission,
                               value === true
                             )
                           }
