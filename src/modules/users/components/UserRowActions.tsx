@@ -10,6 +10,7 @@ import {
   Copy,
   KeyRound,
   Pencil,
+  Users,
 } from "lucide-react";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog";
@@ -18,9 +19,11 @@ import RowActionsMenu from "@/components/common/RowActionsMenu";
 
 import { Button } from "@/components/ui/button";
 
-import { BUSINESS_USER_STATUS } from "@/lib/business-user";
+import { BUSINESS_USER_STATUS } from "@/modules/users/constants";
 
 import { usePermissions } from "@/contexts/PermissionContext";
+
+import AssignUserRolesSheet from "@/modules/users/components/AssignUserRolesSheet";
 
 import ResetPasswordDialog from "@/modules/users/components/ResetPasswordDialog";
 
@@ -60,6 +63,9 @@ export default function UserRowActions({
 
   // 重置密码弹窗是否打开
   const [resetOpen, setResetOpen] = useState(false);
+
+  // 分配角色抽屉是否打开
+  const [assignRoleOpen, setAssignRoleOpen] = useState(false);
 
   const isDisable = statusAction === "disable";
 
@@ -144,12 +150,21 @@ export default function UserRowActions({
           triggerRef={menuTriggerRef}
           disabled={changing}
           actions={[
+            // 角色类
+            {
+              key: "assign-role",
+              label: "分配角色",
+              icon: Users,
+              hidden: !can("users:assign_role"),
+              onSelect: () => setAssignRoleOpen(true),
+            },
             // 状态类
             {
               key: "disable",
               label: "禁用用户",
               icon: Ban,
               destructive: true,
+              separatorBefore: true,
               hidden:
                 !can("users:set_status") ||
                 user.status !== BUSINESS_USER_STATUS.ACTIVE,
@@ -214,6 +229,14 @@ export default function UserRowActions({
         finalFocus={menuTriggerRef}
         onOpenChange={setResetOpen}
         onSubmit={handleResetPassword}
+      />
+
+      <AssignUserRolesSheet
+        open={assignRoleOpen}
+        userId={user.id}
+        userName={user.name}
+        onOpenChange={setAssignRoleOpen}
+        onSuccess={onChanged}
       />
     </>
   );

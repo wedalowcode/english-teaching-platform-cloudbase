@@ -1,6 +1,13 @@
-import { cloudbase } from "@/lib/cloudbase";
+import { rdb } from "@/lib/cloudbase";
 
-import { isUniqueViolation, type RdbRpcClient } from "@/lib/db-utils";
+import {
+  assertRemoved,
+  assertUpdated,
+  buildIlikeOr,
+  isUniqueViolation,
+} from "@/lib/db-utils";
+
+import { AppError, mapDatabaseError } from "@/lib/errors";
 import { uuidSchema } from "@/lib/validation";
 import {
   roleFormSchema,
@@ -26,6 +33,8 @@ import type {
   RoleSummary,
   PermissionItem,
   RolePermissionPageData,
+  UserRoleAssignmentData,
+  UserRoleOption,
 } from "./types";
 
 // 查询角色列表
@@ -34,8 +43,7 @@ export async function getRoleList(
 ): Promise<RoleListResult> {
   const params = roleListQuerySchema.parse(rawParams);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const from = (params.page - 1) * params.pageSize;
   const to = from + params.pageSize - 1;
 
@@ -45,10 +53,13 @@ export async function getRoleList(
       count: "exact",
     });
 
-  if (params.keyword) {
-    query = query.or(
-      `name.ilike.%${params.keyword}%,` + `code.ilike.%${params.keyword}%`,
-    );
+  const search = buildIlikeOr(params.keyword, [
+    "name",
+    "code",
+  ]);
+
+  if (search) {
+    query = query.or(search);
   }
 
   if (params.status !== "all") {
@@ -85,11 +96,16 @@ function getDuplicateField(error: { message: string }): "code" | "name" | null {
 
 // 角色编码或名称重复
 // 带上重复的字段，页面可以把错误显示在对应的输入框下面
-export class RoleExistsError extends Error {
+export class RoleExistsError extends AppError {
   field: "code" | "name" | null;
 
   constructor(field: "code" | "name" | null) {
     super(
+      field === "code"
+        ? "ROLE_CODE_EXISTS"
+        : field === "name"
+          ? "ROLE_NAME_EXISTS"
+          : "ROLE_EXISTS",
       field === "code"
         ? "该角色编码已经存在"
         : field === "name"
@@ -104,9 +120,12 @@ export class RoleExistsError extends Error {
 }
 
 // 内置角色受到保护
-export class SystemRoleProtectedError extends Error {
+export class SystemRoleProtectedError extends AppError {
   constructor() {
-    super("内置角色不能停用或删除，编码也不能修改");
+    super(
+      "SYSTEM_ROLE_PROTECTED",
+      "内置角色不能停用或删除，编码也不能修改",
+    );
 
     this.name = "SystemRoleProtectedError";
   }
@@ -123,8 +142,7 @@ function throwIfProtected(error: { message: string }) {
 export async function createRole(rawData: RoleFormValues): Promise<void> {
   const data = roleFormSchema.parse(rawData);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const { error } = await db.from("roles").insert({
     code: data.code,
     name: data.name,
@@ -147,8 +165,7 @@ export async function getRoleById(id: string): Promise<RoleDetail | null> {
     return null;
   }
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const { data, error } = await db
     .from("roles")
     .select("id, code, name, description")
@@ -173,8 +190,7 @@ export async function updateRole(
 
   const description = data.description || null;
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const { error } = await db
     .from("roles")
     .update({
@@ -194,11 +210,13 @@ export async function updateRole(
 
   // RLS 下没有权限的更新不会报错，只是更新了 0 行
   // 读回记录，确认更新确实生效
-  const saved = await getRoleById(roleId);
-
-  if (!saved || saved.name !== data.name || saved.description !== description) {
-    throw new Error("角色不存在或无权修改");
-  }
+  await assertUpdated(
+    () => getRoleById(roleId),
+    (saved) =>
+      saved.name === data.name &&
+      saved.description === description,
+    "角色不存在或无权修改"
+  );
 }
 
 // 启用或停用角色
@@ -208,8 +226,7 @@ export async function changeRoleStatus(
 ): Promise<void> {
   const roleId = roleIdSchema.parse(id);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const { error } = await db.from("roles").update({ status }).eq("id", roleId);
 
   if (error) {
@@ -219,27 +236,30 @@ export async function changeRoleStatus(
   }
 
   // 读回记录，确认目标状态已经保存
-  const { data, error: queryError } = await db
-    .from("roles")
-    .select("id, status")
-    .eq("id", roleId)
-    .maybeSingle();
+  await assertUpdated(
+    async () => {
+      const { data, error: queryError } = await db
+        .from("roles")
+        .select("id, status")
+        .eq("id", roleId)
+        .maybeSingle();
 
-  if (queryError) {
-    throw new Error(queryError.message);
-  }
+      if (queryError) {
+        throw new Error(queryError.message);
+      }
 
-  if (!data || data.status !== status) {
-    throw new Error("角色不存在或无权修改");
-  }
+      return data as { id: string; status: RoleStatus } | null;
+    },
+    (row) => row.status === status,
+    "角色不存在或无权修改"
+  );
 }
 
 // 查询成员管理页面需要的角色信息
 export async function getRoleSummary(id: string): Promise<RoleSummary | null> {
   const roleId = roleIdSchema.parse(id);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const { data, error } = await db
     .from("roles")
     .select("id, code, name, description, status")
@@ -265,8 +285,7 @@ export async function getRoleMemberList(
 
   const params = roleListQuerySchema.parse(rawParams);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const from = (params.page - 1) * params.pageSize;
   const to = from + params.pageSize - 1;
 
@@ -289,13 +308,15 @@ export async function getRoleMemberList(
     )
     .eq("role_id", roleId);
 
-  if (params.keyword) {
-    query = query.or(
-      `name.ilike.%${params.keyword}%,` + `email.ilike.%${params.keyword}%`,
-      {
-        referencedTable: "users",
-      },
-    );
+  const search = buildIlikeOr(params.keyword, [
+    "name",
+    "email",
+  ]);
+
+  if (search) {
+    query = query.or(search, {
+      referencedTable: "users",
+    });
   }
 
   if (params.status !== "all") {
@@ -353,8 +374,7 @@ export async function getRoleMemberCandidates(
 
   const params = roleMemberCandidateQuerySchema.parse(rawParams);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const from = (params.page - 1) * params.pageSize;
   const to = from + params.pageSize - 1;
 
@@ -362,10 +382,13 @@ export async function getRoleMemberCandidates(
     count: "exact",
   });
 
-  if (params.keyword) {
-    query = query.or(
-      `name.ilike.%${params.keyword}%,` + `email.ilike.%${params.keyword}%`,
-    );
+  const search = buildIlikeOr(params.keyword, [
+    "name",
+    "email",
+  ]);
+
+  if (search) {
+    query = query.or(search);
   }
 
   const { data, count, error } = await query
@@ -421,9 +444,12 @@ export async function getRoleMemberCandidates(
   };
 }
 
-export class RoleMemberDuplicateError extends Error {
+export class RoleMemberDuplicateError extends AppError {
   constructor() {
-    super("部分成员已被其他管理员同时添加，请刷新成员列表后重试");
+    super(
+      "ROLE_MEMBER_DUPLICATE",
+      "部分成员已被其他管理员同时添加，请刷新成员列表后重试",
+    );
 
     this.name = "RoleMemberDuplicateError";
   }
@@ -441,8 +467,7 @@ export async function addRoleMembers(
   // 去掉本次提交中重复的用户 ID
   const userIds = Array.from(new Set(parsed.userIds));
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   // 先查询已经存在的关联关系
   const { data: existing, error: queryError } = await db
     .from("user_roles")
@@ -495,8 +520,7 @@ export async function removeRoleMember(
   const parsedRoleId = roleIdSchema.parse(roleId);
   const parsedMemberId = uuidSchema.parse(memberId);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   // 1. 删除之前先确认关系存在且当前用户可见
   const { data: existing, error: queryError } = await db
     .from("user_roles")
@@ -530,20 +554,24 @@ export async function removeRoleMember(
 
   // 3. 删除之后再读回
   // 如果仍然存在，说明删除没有真正生效
-  const { data: remaining, error: verifyError } = await db
-    .from("user_roles")
-    .select("id")
-    .eq("role_id", parsedRoleId)
-    .eq("user_id", parsedMemberId)
-    .maybeSingle();
+  await assertRemoved(
+    async () => {
+      const { data: remaining, error: verifyError } =
+        await db
+          .from("user_roles")
+          .select("id")
+          .eq("role_id", parsedRoleId)
+          .eq("user_id", parsedMemberId)
+          .maybeSingle();
 
-  if (verifyError) {
-    throw new Error(verifyError.message);
-  }
+      if (verifyError) {
+        throw new Error(verifyError.message);
+      }
 
-  if (remaining) {
-    throw new Error("成员关系不存在或无权操作");
-  }
+      return remaining;
+    },
+    "成员关系不存在或无权操作"
+  );
 }
 
 export async function getRolePermissionPageData(
@@ -551,8 +579,7 @@ export async function getRolePermissionPageData(
 ): Promise<RolePermissionPageData | null> {
   const roleId = roleIdSchema.parse(id);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const role = await getRoleSummary(roleId);
 
   if (!role) {
@@ -597,7 +624,7 @@ export async function saveRolePermissions(
   const uniqueAddIds = Array.from(new Set(addIds));
   const uniqueRemoveIds = Array.from(new Set(removeIds));
 
-  const db = cloudbase.rdb() as unknown as RdbRpcClient;
+  const db = rdb();
 
   const { error } = await db.rpc("save_role_permissions", {
     p_role_id: parsedRoleId,
@@ -606,44 +633,90 @@ export async function saveRolePermissions(
   });
 
   if (error) {
-    const message = error.message;
+    throw mapDatabaseError(error, {
+      ROLE_PERMISSION_FORBIDDEN: "没有分配角色权限的操作权限",
+      ROLE_NOT_FOUND: "角色不存在，请刷新页面后重试",
+      SUPER_ADMIN_PERMISSION_PROTECTED:
+        "超级管理员的权限不可修改",
+      CANNOT_GRANT_UNHELD_PERMISSION:
+        "不能分配自己当前不拥有的权限",
+      PERMISSION_DEPENDENCY_VIOLATION:
+        "操作权限必须同时拥有同模块的查看权限",
+      INVALID_OR_DISABLED_PERMISSION:
+        "新增权限不存在或已经停用，请刷新页面",
+      CONFLICTING_PERMISSION_CHANGES:
+        "同一项权限不能同时新增和移除",
+      TOO_MANY_PERMISSION_CHANGES:
+        "本次权限变更数量超过限制",
+    });
+  }
+}
 
-    if (message.includes("ROLE_PERMISSION_FORBIDDEN")) {
-      throw new Error("没有分配角色权限的操作权限");
-    }
+// 查询用户可以分配的角色，以及该用户当前拥有的角色
+export async function getUserRoleAssignmentData(
+  userId: string,
+): Promise<UserRoleAssignmentData> {
+  const parsedUserId = uuidSchema.parse(userId);
 
-    if (message.includes("ROLE_NOT_FOUND")) {
-      throw new Error("角色不存在，请刷新页面后重试");
-    }
+  const db = rdb();
+  const [roleResult, relationResult] = await Promise.all([
+    db
+      .from("roles")
+      .select("id, code, name, description, status, is_system")
+      .order("created_at", { ascending: true }),
 
-    if (message.includes("SUPER_ADMIN_PERMISSION_PROTECTED")) {
-      throw new Error("超级管理员的权限不可修改");
-    }
+    db
+      .from("user_roles")
+      .select("role_id")
+      .eq("user_id", parsedUserId),
+  ]);
 
-    if (message.includes("CANNOT_GRANT_UNHELD_PERMISSION")) {
-      throw new Error("不能分配自己当前不拥有的权限");
-    }
+  if (roleResult.error) {
+    throw new Error(roleResult.error.message);
+  }
 
-    if (message.includes("PERMISSION_DEPENDENCY_VIOLATION")) {
-      throw new Error("操作权限必须同时拥有同模块的查看权限");
-    }
+  if (relationResult.error) {
+    throw new Error(relationResult.error.message);
+  }
 
-    if (message.includes("INVALID_OR_DISABLED_PERMISSION")) {
-      throw new Error("新增权限不存在或已经停用，请刷新页面");
-    }
+  return {
+    roles: (roleResult.data ?? []) as UserRoleOption[],
+    selectedRoleIds: (relationResult.data ?? []).map(
+      (item) => item.role_id as string,
+    ),
+  };
+}
 
-    if (message.includes("CONFLICTING_PERMISSION_CHANGES")) {
-      throw new Error("同一项权限不能同时新增和移除");
-    }
+// 保存用户的角色关联
+export async function saveUserRoles(
+  userId: string,
+  roleIds: string[],
+): Promise<void> {
+  const parsedUserId = uuidSchema.parse(userId);
 
-    if (message.includes("TOO_MANY_PERMISSION_CHANGES")) {
-      throw new Error("本次权限变更数量超过限制");
-    }
+  // 去重并校验每一个角色 ID
+  const uniqueRoleIds = Array.from(
+    new Set(roleIds.map((id) => uuidSchema.parse(id))),
+  );
 
-    if (message.includes("PERMISSION_DEPENDENCY_VIOLATION")) {
-      throw new Error("操作权限必须同时拥有同模块的查看权限");
-    }
-    
-    throw new Error(message);
+  const db = rdb();
+
+  const { error } = await db.rpc("save_user_roles", {
+    p_user_id: parsedUserId,
+    p_role_ids: uniqueRoleIds,
+  });
+
+  if (error) {
+    throw mapDatabaseError(error, {
+      USER_ROLE_FORBIDDEN: "没有分配角色的操作权限",
+      USER_NOT_FOUND: "用户不存在，请刷新后重试",
+      ROLE_NOT_FOUND: "部分角色不存在或已经失效",
+      SUPER_ADMIN_ASSIGN_FORBIDDEN:
+        "只有超级管理员才能分配超级管理员角色",
+      SUPER_ADMIN_REMOVE_FORBIDDEN:
+        "只有超级管理员才能移除超级管理员角色",
+      LAST_SUPER_ADMIN: "不能移除最后一个有效的超级管理员",
+      USER_ROLE_SELF_ASSIGN_FORBIDDEN: "不能修改自己的角色",
+    });
   }
 }

@@ -6,7 +6,7 @@ import {
   useBusinessUser,
 } from "@/contexts/BusinessUserContext";
 
-import { BUSINESS_USER_STATUS } from "@/lib/business-user";
+import { BUSINESS_USER_STATUS } from "@/modules/users/constants";
 
 import { Button } from "@/components/ui/button";
 

@@ -91,3 +91,19 @@ export type RolePermissionPageData = {
   permissions: PermissionItem[];
   selectedPermissionIds: string[];
 };
+
+// 用户角色分配页面使用的角色选项
+export type UserRoleOption = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  status: RoleStatus;
+  is_system: boolean;
+};
+
+// 用户角色分配页面数据
+export type UserRoleAssignmentData = {
+  roles: UserRoleOption[];
+  selectedRoleIds: string[];
+};

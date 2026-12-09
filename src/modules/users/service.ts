@@ -1,5 +1,10 @@
-import { cloudbase } from "@/lib/cloudbase";
-import { isUniqueViolation } from "@/lib/db-utils";
+import { cloudbase, rdb } from "@/lib/cloudbase";
+import {
+  assertUpdated,
+  buildIlikeOr,
+  isUniqueViolation,
+} from "@/lib/db-utils";
+import { AppError } from "@/lib/errors";
 
 import {
   passwordSchema,
@@ -26,8 +31,7 @@ export async function getUserList(
   // 经过 Zod 校验、清洗，并补全默认值
   const params = userListQuerySchema.parse(rawParams);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   // range 的起止位置从 0 开始，并且包含边界
   const from = (params.page - 1) * params.pageSize;
   const to = from + params.pageSize - 1;
@@ -39,12 +43,14 @@ export async function getUserList(
       { count: "exact" }
     );
 
-  if (params.keyword) {
-    query = query.or(
-      `name.ilike.%${params.keyword}%,` +
-        `email.ilike.%${params.keyword}%,` +
-        `phone.ilike.%${params.keyword}%`
-    );
+  const search = buildIlikeOr(params.keyword, [
+    "name",
+    "email",
+    "phone",
+  ]);
+
+  if (search) {
+    query = query.or(search);
   }
 
   if (params.status !== "all") {
@@ -70,9 +76,9 @@ export async function getUserList(
  * 邮箱已存在错误
  * 页面可以通过这个错误类型，把提示直接显示在邮箱字段下方
  */
-export class UserEmailExistsError extends Error {
+export class UserEmailExistsError extends AppError {
   constructor() {
-    super("该邮箱已经存在，请勿重复添加");
+    super("USER_EMAIL_EXISTS", "该邮箱已经存在，请勿重复添加");
 
     this.name = "UserEmailExistsError";
   }
@@ -89,8 +95,7 @@ export async function createUser(
   // 在 Service 层再次校验数据
   const data = userFormSchema.parse(rawData);
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const { error } = await db
     .from("users")
     .insert({
@@ -120,8 +125,7 @@ export async function getUserById(
     return null;
   }
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const { data, error } = await db
     .from("users")
     .select("id, name, email, phone")
@@ -152,8 +156,7 @@ export async function updateUser(
   // 空字符串转换为 null
   const phone = data.phone || null;
 
-  const db = cloudbase.rdb();
-
+  const db = rdb();
   const { error } = await db
     .from("users")
     .update({
@@ -168,15 +171,12 @@ export async function updateUser(
 
   // RLS 下没有权限的更新不会报错，只是更新了 0 行
   // 所以读回记录，确认更新确实生效
-  const saved = await getUserById(id);
-
-  if (
-    !saved ||
-    saved.name !== data.name ||
-    saved.phone !== phone
-  ) {
-    throw new Error("用户不存在或无权修改");
-  }
+  await assertUpdated(
+    () => getUserById(id),
+    (saved) =>
+      saved.name === data.name && saved.phone === phone,
+    "用户不存在或无权修改"
+  );
 }
 
 
@@ -196,7 +196,10 @@ async function callAdminUser(data: {
     | undefined;
 
   if (!result?.success) {
-    throw new Error(result?.message || "操作失败");
+    throw new AppError(
+      result?.code ?? "CLOUD_FUNCTION_ERROR",
+      result?.message || "操作失败"
+    );
   }
 
   return result;

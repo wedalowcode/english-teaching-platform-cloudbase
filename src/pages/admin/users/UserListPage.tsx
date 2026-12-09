@@ -27,7 +27,7 @@ import UserRowActions from "@/modules/users/components/UserRowActions";
 import {
   BUSINESS_USER_STATUS,
   type BusinessUserStatus,
-} from "@/lib/business-user";
+} from "@/modules/users/constants";
 import { useNavigate } from "react-router";
 
 import { Plus } from "lucide-react";

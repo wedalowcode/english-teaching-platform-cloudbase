@@ -33,12 +33,14 @@ function getManager() {
   return managerPromise;
 }
 
-// 业务异常：信息可以直接展示给管理员
+// 业务异常：code 用于前端稳定识别，message 可以直接展示给管理员
 class BusinessError extends Error {
-  constructor(message) {
+  constructor(message, code = "BUSINESS_ERROR") {
     super(message);
 
     this.name = "BusinessError";
+
+    this.code = code;
   }
 }
 
@@ -53,40 +55,31 @@ const ACTION_PERMISSIONS = {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// 把字符串转换成 SQL 字面量
-function sqlLiteral(value) {
-  return `'${String(value).replace(/'/g, "''")}'`;
-}
-
-// 可空值：null 或 undefined 转成 SQL 的 NULL
-function nullableLiteral(value) {
-  return value === null || value === undefined
-    ? "NULL"
-    : sqlLiteral(value);
-}
-
-// 执行查询，并把结果解析成二维数组
-async function queryRows(manager, sql) {
-  const result = await manager.database.executePGSql({
-    Sql: sql,
-  });
-
-  return (result.Rows ?? []).map((row) => JSON.parse(row));
-}
+const {
+  execute,
+  queryRows,
+  queries,
+} = require("./sql");
 
 // ---------- 密码规则 ----------
 // 必须和前端 schema.ts 中的 passwordSchema 保持一致
 function validatePassword(password) {
   if (typeof password !== "string" || password.length === 0) {
-    throw new BusinessError("请输入新密码");
+    throw new BusinessError("请输入新密码", "INVALID_PASSWORD");
   }
 
   if (password.length < 8 || password.length > 32) {
-    throw new BusinessError("密码长度必须在8～32位之间");
+    throw new BusinessError(
+      "密码长度必须在8～32位之间",
+      "INVALID_PASSWORD"
+    );
   }
 
   if (/\s/.test(password)) {
-    throw new BusinessError("密码不能包含空白字符");
+    throw new BusinessError(
+      "密码不能包含空白字符",
+      "INVALID_PASSWORD"
+    );
   }
 
   const categoryCount = [
@@ -98,7 +91,8 @@ function validatePassword(password) {
 
   if (categoryCount < 3) {
     throw new BusinessError(
-      "密码至少包含大写字母、小写字母、数字、特殊字符中的三类"
+      "密码至少包含大写字母、小写字母、数字、特殊字符中的三类",
+      "INVALID_PASSWORD"
     );
   }
 }
@@ -109,7 +103,10 @@ async function getOperatorUid() {
   const { uid } = await nodeApp.auth().getUserInfo();
 
   if (!uid) {
-    throw new BusinessError("当前请求没有有效的登录身份");
+    throw new BusinessError(
+      "当前请求没有有效的登录身份",
+      "UNAUTHORIZED"
+    );
   }
 
   return uid;
@@ -124,18 +121,16 @@ async function verifyOperator(
 ) {
   const rows = await queryRows(
     manager,
-    `
-      SELECT public.user_has_permission(
-        ${sqlLiteral(operatorUid)},
-        ${sqlLiteral(permissionCode)}
-      )::text
-    `
+    queries.userHasPermission(operatorUid, permissionCode)
   );
 
   const allowed = rows[0]?.[0] === "true";
 
   if (!allowed) {
-    throw new BusinessError("当前账号没有执行此操作的权限");
+    throw new BusinessError(
+      "当前账号没有执行此操作的权限",
+      "PERMISSION_DENIED"
+    );
   }
 }
 
@@ -143,31 +138,27 @@ async function verifyOperator(
 async function getTargetUser(manager, userId) {
   const rows = await queryRows(
     manager,
-    `
-      SELECT
-        id::text,
-        auth_user_id,
-        status::text
-      FROM public.users
-      WHERE id = ${sqlLiteral(userId)}::uuid
-      LIMIT 1
-    `
+    queries.userById(userId)
   );
 
   if (rows.length === 0) {
-    throw new BusinessError("目标用户不存在");
+    throw new BusinessError("目标用户不存在", "USER_NOT_FOUND");
   }
 
   const [id, authUserId, status] = rows[0];
 
   if (!authUserId) {
     throw new BusinessError(
-      "该用户尚未绑定 CloudBase 认证账号，无法执行此操作"
+      "该用户尚未绑定 CloudBase 认证账号，无法执行此操作",
+      "AUTH_ACCOUNT_NOT_BOUND"
     );
   }
 
   if (!["active", "disabled"].includes(status)) {
-    throw new BusinessError("当前用户状态不支持此操作");
+    throw new BusinessError(
+      "当前用户状态不支持此操作",
+      "USER_STATUS_INVALID"
+    );
   }
 
   return {
@@ -188,11 +179,17 @@ async function getAuthUser(manager, uid) {
   );
 
   if (!user) {
-    throw new BusinessError("CloudBase 认证账号不存在");
+    throw new BusinessError(
+      "CloudBase 认证账号不存在",
+      "AUTH_ACCOUNT_NOT_FOUND"
+    );
   }
 
   if (!["ACTIVE", "BLOCKED"].includes(user.UserStatus)) {
-    throw new BusinessError("无法识别 CloudBase 认证账号状态");
+    throw new BusinessError(
+      "无法识别 CloudBase 认证账号状态",
+      "AUTH_ACCOUNT_STATUS_INVALID"
+    );
   }
 
   return {
@@ -209,24 +206,16 @@ async function writeOperationLog(
   { userId, operatorUid, action, fromStatus, toStatus }
 ) {
   try {
-    await manager.database.executePGSql({
-      Sql: `
-        INSERT INTO public.user_operation_logs (
-          user_id,
-          operator_auth_user_id,
-          action,
-          from_status,
-          to_status
-        )
-        VALUES (
-          ${sqlLiteral(userId)}::uuid,
-          ${sqlLiteral(operatorUid)},
-          ${sqlLiteral(action)},
-          ${nullableLiteral(fromStatus)},
-          ${nullableLiteral(toStatus)}
-        )
-      `,
-    });
+    await execute(
+      manager,
+      queries.insertOperationLog({
+        userId,
+        operatorUid,
+        action,
+        fromStatus,
+        toStatus,
+      })
+    );
   } catch (error) {
     console.error("操作日志写入失败", error?.message);
   }
@@ -237,28 +226,7 @@ async function writeOperationLog(
 async function checkLastAdmin(manager, targetUser) {
   const rows = await queryRows(
     manager,
-    `
-      SELECT
-        EXISTS (
-          SELECT 1
-          FROM public.user_roles ur
-          JOIN public.roles r ON r.id = ur.role_id
-          WHERE ur.user_id = ${sqlLiteral(targetUser.id)}::uuid
-            AND r.code = 'super_admin'
-        )::text AS is_super_admin,
-        (
-          SELECT COUNT(*)::text
-          FROM public.users u
-          JOIN public.user_roles ur2
-            ON ur2.user_id = u.id
-          JOIN public.roles r2
-            ON r2.id = ur2.role_id
-          WHERE r2.code = 'super_admin'
-            AND u.status = 'active'
-            AND r2.status = 'active'
-            AND u.auth_user_id IS NOT NULL
-        ) AS active_super_admin_count
-    `
+    queries.superAdminStatus(targetUser.id)
   );
 
   const [isSuperAdmin, activeCount] = rows[0] ?? [];
@@ -270,7 +238,8 @@ async function checkLastAdmin(manager, targetUser) {
 
   if (Number(activeCount ?? 0) <= 1) {
     throw new BusinessError(
-      "当前用户是最后一个有效超级管理员，不能禁用"
+      "当前用户是最后一个有效超级管理员，不能禁用",
+      "LAST_SUPER_ADMIN"
     );
   }
 }
@@ -284,7 +253,10 @@ async function changeStatus(
     action === "disable" &&
     targetUser.authUserId === operatorUid
   ) {
-    throw new BusinessError("不能禁用自己的账号");
+    throw new BusinessError(
+      "不能禁用自己的账号",
+      "SELF_OPERATION_FORBIDDEN"
+    );
   }
 
   if (action === "disable") {
@@ -309,6 +281,7 @@ async function changeStatus(
   ) {
     return {
       success: true,
+      code: "OK",
       message: "用户状态已经是目标状态",
     };
   }
@@ -325,7 +298,10 @@ async function changeStatus(
       });
 
       if (authResult.Data?.Success !== true) {
-        throw new Error("CloudBase 认证账号状态修改失败");
+        throw new BusinessError(
+          "CloudBase 认证账号状态修改失败",
+          "AUTH_ACCOUNT_UPDATE_FAILED"
+        );
       }
 
       authChanged = true;
@@ -333,19 +309,19 @@ async function changeStatus(
 
     // 2. 条件更新业务用户状态
     if (targetUser.status !== nextBusinessStatus) {
-      const updateResult =
-        await manager.database.executePGSql({
-          Sql: `
-            UPDATE public.users
-            SET status = ${sqlLiteral(nextBusinessStatus)}
-            WHERE id = ${sqlLiteral(targetUser.id)}::uuid
-              AND status = ${sqlLiteral(targetUser.status)}
-          `,
-        });
+      const updateResult = await execute(
+        manager,
+        queries.updateUserStatus({
+          userId: targetUser.id,
+          currentStatus: targetUser.status,
+          nextStatus: nextBusinessStatus,
+        })
+      );
 
       if (updateResult.AffectedRows !== 1) {
         throw new BusinessError(
-          "用户状态已被其他操作修改，请刷新列表后重试"
+          "用户状态已被其他操作修改，请刷新列表后重试",
+          "USER_STATUS_CONFLICT"
         );
       }
 
@@ -360,6 +336,7 @@ async function changeStatus(
 
     return {
       success: true,
+      code: "OK",
       message:
         action === "disable" ? "用户已禁用" : "用户已启用",
     };
@@ -382,7 +359,8 @@ async function changeStatus(
         );
 
         throw new BusinessError(
-          "业务状态更新失败，认证账号自动恢复也失败，请管理员检查 CloudBase 用户状态和业务用户状态"
+          "业务状态更新失败，认证账号自动恢复也失败，请管理员检查 CloudBase 用户状态和业务用户状态",
+          "ROLLBACK_FAILED"
         );
       }
     }
@@ -392,7 +370,8 @@ async function changeStatus(
       String(error?.message ?? "").includes("LAST_SUPER_ADMIN")
     ) {
       throw new BusinessError(
-        "当前用户是最后一个有效超级管理员，不能禁用"
+        "当前用户是最后一个有效超级管理员，不能禁用",
+        "LAST_SUPER_ADMIN"
       );
     }
 
@@ -408,7 +387,8 @@ async function resetPassword(
   // 自己的密码不能通过后台重置
   if (targetUser.authUserId === operatorUid) {
     throw new BusinessError(
-      "不能通过管理后台重置自己的密码"
+      "不能通过管理后台重置自己的密码",
+      "SELF_OPERATION_FORBIDDEN"
     );
   }
 
@@ -421,7 +401,10 @@ async function resetPassword(
   });
 
   if (result.Data?.Success !== true) {
-    throw new BusinessError("CloudBase 用户密码修改失败");
+    throw new BusinessError(
+      "CloudBase 用户密码修改失败",
+      "AUTH_ACCOUNT_UPDATE_FAILED"
+    );
   }
 
   await writeOperationLog(manager, {
@@ -432,6 +415,7 @@ async function resetPassword(
 
   return {
     success: true,
+    code: "OK",
     message: "用户密码重置成功",
   };
 }
@@ -444,11 +428,11 @@ async function handleRequest(event) {
   const permissionCode = ACTION_PERMISSIONS[action];
 
   if (!permissionCode) {
-    throw new BusinessError("不支持的操作");
+    throw new BusinessError("不支持的操作", "INVALID_ACTION");
   }
 
   if (typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
-    throw new BusinessError("用户 ID 不合法");
+    throw new BusinessError("用户 ID 不合法", "INVALID_USER_ID");
   }
 
   if (action === "reset_password") {
@@ -499,6 +483,10 @@ exports.main = async (event, context) => {
 
     return {
       success: false,
+      code:
+        error instanceof BusinessError
+          ? error.code
+          : "INTERNAL_ERROR",
       message:
         error instanceof BusinessError
           ? error.message
