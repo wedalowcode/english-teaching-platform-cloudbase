@@ -3,13 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  ArrowLeft,
   Save,
   Search,
   X,
 } from "lucide-react";
-
-import ConfirmDialog from "@/components/common/ConfirmDialog";
 
 import { Badge } from "@/components/ui/badge";
 
@@ -23,8 +20,6 @@ import {
   permissionModuleLabels,
 } from "@/modules/permissions/constants";
 
-import RoleDataScopesContent from "@/modules/roles/components/RoleDataScopesContent";
-
 import {
   saveRolePermissions,
 } from "@/modules/roles/service";
@@ -36,8 +31,8 @@ import type {
 
 type RolePermissionsContentProps = {
   data: RolePermissionPageData;
-  onBack: () => void;
   onSaved: () => Promise<void>;
+  onDirtyChange: (dirty: boolean) => void;
 };
 
 type PermissionFilter =
@@ -473,10 +468,10 @@ function PermissionSaveBar({
       <div className="flex gap-2">
         <Button
           variant="outline"
-          disabled={saving}
+          disabled={saving || !hasChanged}
           onClick={onCancel}
         >
-          取消
+          取消修改
         </Button>
 
         <Button
@@ -484,7 +479,7 @@ function PermissionSaveBar({
           onClick={onSave}
         >
           <Save />
-          {saving ? "正在保存..." : "保存权限"}
+          {saving ? "正在保存..." : "保存功能权限"}
         </Button>
       </div>
     </div>
@@ -493,16 +488,14 @@ function PermissionSaveBar({
 
 export default function RolePermissionsContent({
   data,
-  onBack,
   onSaved,
+  onDirtyChange,
 }: RolePermissionsContentProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>(
     data.selectedPermissionIds
   );
 
   const [saving, setSaving] = useState(false);
-
-  const [leaveOpen, setLeaveOpen] = useState(false);
 
   const [keyword, setKeyword] = useState("");
 
@@ -641,36 +634,14 @@ export default function RolePermissionsContent({
     0
   );
 
-  // 有未保存修改时，关闭或刷新浏览器页签需要确认
+  // 把未保存状态同步给页面，参与统一的离开保护
   useEffect(() => {
-    if (!hasChanged || saving) return;
+    onDirtyChange(hasChanged);
+  }, [hasChanged, onDirtyChange]);
 
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-
-    window.addEventListener(
-      "beforeunload",
-      handleBeforeUnload
-    );
-
-    return () => {
-      window.removeEventListener(
-        "beforeunload",
-        handleBeforeUnload
-      );
-    };
-  }, [hasChanged, saving]);
-
-  // 页面内的返回操作，有未保存修改时先确认
-  function requestLeave() {
-    if (hasChanged && !saving) {
-      setLeaveOpen(true);
-      return;
-    }
-
-    onBack();
+  // 放弃当前修改，恢复到打开页面时的权限快照
+  function handleCancel() {
+    setSelectedIds(Array.from(originalSet));
   }
 
   // 查找模块的查看权限（不区分状态）
@@ -849,62 +820,6 @@ export default function RolePermissionsContent({
 
   return (
     <div className="space-y-4">
-      {/* 页面标题 */}
-      <div className="space-y-3">
-        <div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={requestLeave}
-          >
-            <ArrowLeft />
-            返回角色列表
-          </Button>
-        </div>
-
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">
-            分配角色权限
-          </h2>
-
-          <p className="mt-2 text-sm text-muted-foreground">
-            当前角色：{data.role.name}
-          </p>
-
-          {data.role.description && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {data.role.description}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* 页面说明 */}
-      <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-        当前角色权限已接入系统菜单、路由、按钮及数据库访问控制。修改权限并保存后，相关授权将在权限刷新后生效。部分尚未开发的业务模块暂未接入权限控制。
-      </div>
-
-      {/* 角色停用提示 */}
-      {data.role.status === "disabled" && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
-          角色已停用，配置的权限暂不生效。重新启用角色后，相关授权才会恢复。
-        </div>
-      )}
-
-      {/* 超级管理员只读提示 */}
-      {isSuperAdmin && (
-        <div className="rounded-lg border bg-muted/30 p-4 text-sm">
-          超级管理员拥有全部有效权限，不可修改。当前页面仅供查看。
-        </div>
-      )}
-
-      {/* 修改自己所在角色的提醒 */}
-      {!isSuperAdmin && (
-        <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-          提醒：如果当前账号属于这个角色，修改该角色权限也会影响你自己的权限。移除权限可能导致当前账号失去相应操作能力。
-        </div>
-      )}
-
       <PermissionToolbar
         keyword={keyword}
         filter={filter}
@@ -960,33 +875,13 @@ export default function RolePermissionsContent({
         </div>
       </div>
 
-      {/* 数据权限配置 */}
-      <RoleDataScopesContent
-        roleId={data.role.id}
-        roleCode={data.role.code}
-      />
-
       <PermissionSaveBar
         count={selectedIds.length}
         hasChanged={hasChanged}
         saving={saving}
         readOnly={isSuperAdmin}
-        onCancel={requestLeave}
+        onCancel={handleCancel}
         onSave={() => void handleSave()}
-      />
-
-      {/* 离开页面确认 */}
-      <ConfirmDialog
-        open={leaveOpen}
-        title="放弃未保存的修改？"
-        description="当前页面有尚未保存的权限变更。如果离开页面，这些修改将会丢失。"
-        confirmText="放弃修改"
-        destructive
-        onOpenChange={setLeaveOpen}
-        onConfirm={() => {
-          setLeaveOpen(false);
-          onBack();
-        }}
       />
     </div>
   );

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { toast } from "sonner";
 
+import { Save } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 
 import {
@@ -11,6 +13,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 import { usePermissions } from "@/contexts/PermissionContext";
 
@@ -38,26 +49,28 @@ const dataScopeOptions: {
 }[] = [
   {
     value: "none",
-    label: "无权访问",
+    label: "不可访问",
   },
   {
     value: "own",
-    label: "自己的数据",
+    label: "仅本人相关",
   },
   {
     value: "all",
-    label: "全部数据",
+    label: "全部",
   },
 ];
 
 type Props = {
   roleId: string;
   roleCode: string;
+  onDirtyChange: (dirty: boolean) => void;
 };
 
 export default function RoleDataScopesContent({
   roleId,
   roleCode,
+  onDirtyChange,
 }: Props) {
   const { can } = usePermissions();
 
@@ -110,7 +123,7 @@ export default function RoleDataScopesContent({
         const message =
           err instanceof Error
             ? err.message
-            : "数据权限加载失败";
+            : "数据范围加载失败";
 
         setError(message);
 
@@ -135,6 +148,11 @@ export default function RoleDataScopesContent({
       JSON.stringify(originalScopes),
     [scopes, originalScopes]
   );
+
+  // 把未保存状态同步给页面，参与统一的离开保护
+  useEffect(() => {
+    onDirtyChange(hasChanged);
+  }, [hasChanged, onDirtyChange]);
 
   function updateScope(
     module: string,
@@ -164,25 +182,9 @@ export default function RoleDataScopesContent({
         // 修改范围不能超过查看范围
         if (
           field === "edit_scope" &&
-          value === "all" &&
-          next.view_scope !== "all"
+          ((value === "all" && next.view_scope !== "all") ||
+            (value === "own" && next.view_scope === "none"))
         ) {
-          toast.warning(
-            "查看范围为自己的数据时，不能修改全部数据"
-          );
-
-          return item;
-        }
-
-        if (
-          field === "edit_scope" &&
-          value === "own" &&
-          next.view_scope === "none"
-        ) {
-          toast.warning(
-            "没有查看权限时，不能修改自己的数据"
-          );
-
           return item;
         }
 
@@ -203,12 +205,12 @@ export default function RoleDataScopesContent({
 
       setOriginalScopes(scopes);
 
-      toast.success("数据权限保存成功");
+      toast.success("数据范围保存成功");
     } catch (err) {
       toast.error(
         err instanceof Error
           ? err.message
-          : "数据权限保存失败"
+          : "数据范围保存失败"
       );
     } finally {
       setSaving(false);
@@ -218,7 +220,7 @@ export default function RoleDataScopesContent({
   if (loading) {
     return (
       <div className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">
-        正在加载数据权限...
+        正在加载数据范围...
       </div>
     );
   }
@@ -240,118 +242,148 @@ export default function RoleDataScopesContent({
   }
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-4">
-      <div>
-        <h3 className="text-lg font-semibold">数据权限配置</h3>
-
-        <p className="mt-1 text-sm text-muted-foreground">
-          配置当前角色在不同业务模块中的数据访问范围。
-        </p>
-      </div>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        配置当前角色在各业务模块中的可查看与可修改数据范围。
+      </p>
 
       {readOnly && (
         <div className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
-          当前角色或账号不允许修改数据权限。
+          当前角色或账号不允许修改数据范围。
         </div>
       )}
 
-      {dataScopeModules.map((module) => {
-        const scope = scopes.find(
-          (item) => item.module === module.module
-        );
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-4">模块</TableHead>
+              <TableHead>查看范围</TableHead>
+              <TableHead>修改范围</TableHead>
+            </TableRow>
+          </TableHeader>
 
-        if (!scope) return null;
+          <TableBody>
+            {dataScopeModules.map((module) => {
+              const scope = scopes.find(
+                (item) => item.module === module.module
+              );
 
-        return (
-          <div
-            key={module.module}
-            className="space-y-4 rounded-lg border p-4"
-          >
-            <h4 className="font-medium">{module.label}</h4>
+              if (!scope) return null;
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  查看范围
-                </label>
+              return (
+                <TableRow key={module.module}>
+                  <TableCell className="pl-4">
+                    <div className="font-medium">
+                      {module.label}
+                    </div>
 
-                <Select
-                  value={scope.view_scope}
-                  disabled={readOnly || saving}
-                  onValueChange={(value) =>
-                    updateScope(
-                      module.module,
-                      "view_scope",
-                      value as DataScope
-                    )
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
+                    <div className="text-xs text-muted-foreground">
+                      {module.module}
+                    </div>
+                  </TableCell>
 
-                  <SelectContent>
-                    {dataScopeOptions.map((option) => (
-                      <SelectItem
-                        key={option.value}
-                        value={option.value}
+                  <TableCell>
+                    <Select
+                      value={scope.view_scope}
+                      disabled={readOnly || saving}
+                      onValueChange={(value) =>
+                        updateScope(
+                          module.module,
+                          "view_scope",
+                          value as DataScope
+                        )
+                      }
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-40"
                       >
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                        <SelectValue />
+                      </SelectTrigger>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  修改范围
-                </label>
+                      <SelectContent>
+                        {dataScopeOptions.map((option) => (
+                          <SelectItem
+                            key={option.value}
+                            value={option.value}
+                          >
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
 
-                <Select
-                  value={scope.edit_scope}
-                  disabled={readOnly || saving}
-                  onValueChange={(value) =>
-                    updateScope(
-                      module.module,
-                      "edit_scope",
-                      value as DataScope
-                    )
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    {dataScopeOptions.map((option) => (
-                      <SelectItem
-                        key={option.value}
-                        value={option.value}
-                        disabled={
-                          option.value === "all" &&
-                          scope.view_scope !== "all"
-                        }
+                  <TableCell>
+                    <Select
+                      value={scope.edit_scope}
+                      disabled={readOnly || saving}
+                      onValueChange={(value) =>
+                        updateScope(
+                          module.module,
+                          "edit_scope",
+                          value as DataScope
+                        )
+                      }
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-40"
                       >
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-        );
-      })}
+                        <SelectValue />
+                      </SelectTrigger>
 
-      <div className="flex justify-end">
+                      <SelectContent>
+                        {dataScopeOptions.map((option) => (
+                          <SelectItem
+                            key={option.value}
+                            value={option.value}
+                            disabled={
+                              (option.value === "all" &&
+                                scope.view_scope !== "all") ||
+                              (option.value === "own" &&
+                                scope.view_scope === "none")
+                            }
+                          >
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        修改范围不能超过查看范围；查看范围为「不可访问」时不能配置修改范围。
+      </p>
+
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+        <div className="text-sm">
+          {hasChanged ? (
+            <span className="text-amber-600">
+              尚有未保存修改
+            </span>
+          ) : (
+            <span className="text-muted-foreground">
+              没有未保存的修改
+            </span>
+          )}
+        </div>
+
         <Button
           disabled={readOnly || saving || !hasChanged}
           onClick={() => void handleSave()}
         >
-          {saving ? "正在保存..." : "保存数据权限"}
+          <Save />
+          {saving ? "正在保存..." : "保存数据范围"}
         </Button>
       </div>
-    </section>
+    </div>
   );
 }
