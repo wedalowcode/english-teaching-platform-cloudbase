@@ -80,3 +80,27 @@ export const addRoleMembersSchema = z.object({
     .min(1, "至少选择一名成员")
     .max(200, "一次最多添加200名成员"),
 });
+
+// 单个模块的数据范围校验
+export const roleDataScopeItemSchema = z
+  .object({
+    module: z.string().min(1),
+
+    view_scope: z.enum(["none", "own", "all"]),
+
+    edit_scope: z.enum(["none", "own", "all"]),
+  })
+  .refine(
+    (data) =>
+      data.view_scope === "all" ||
+      data.edit_scope !== "all",
+    {
+      message: "修改范围不能超过查看范围",
+      path: ["edit_scope"],
+    }
+  );
+
+// 保存角色数据权限
+export const roleDataScopesSchema = z
+  .array(roleDataScopeItemSchema)
+  .min(1);

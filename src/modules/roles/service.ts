@@ -16,6 +16,7 @@ import {
   roleMemberCandidateQuerySchema,
   roleUpdateSchema,
   addRoleMembersSchema,
+  roleDataScopesSchema,
   type RoleFormValues,
   type RoleUpdateValues,
 } from "./schema";
@@ -35,6 +36,8 @@ import type {
   RolePermissionPageData,
   UserRoleAssignmentData,
   UserRoleOption,
+  RoleDataScope,
+  RoleDataScopeInput,
 } from "./types";
 
 // 查询角色列表
@@ -717,6 +720,62 @@ export async function saveUserRoles(
         "只有超级管理员才能移除超级管理员角色",
       LAST_SUPER_ADMIN: "不能移除最后一个有效的超级管理员",
       USER_ROLE_SELF_ASSIGN_FORBIDDEN: "不能修改自己的角色",
+    });
+  }
+}
+
+// 查询指定角色的数据范围
+export async function getRoleDataScopes(
+  roleId: string,
+): Promise<RoleDataScope[]> {
+  const parsedRoleId = roleIdSchema.parse(roleId);
+
+  const db = rdb();
+
+  const { data, error } = await db
+    .from("role_data_scopes")
+    .select("*")
+    .eq("role_id", parsedRoleId)
+    .order("module");
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []) as RoleDataScope[];
+}
+
+// 保存角色的数据范围
+export async function saveRoleDataScopes(
+  roleId: string,
+  rawScopes: RoleDataScopeInput[],
+): Promise<void> {
+  const parsedRoleId = roleIdSchema.parse(roleId);
+
+  const scopes = roleDataScopesSchema.parse(rawScopes);
+
+  const db = rdb();
+
+  const { error } = await db.rpc("save_role_data_scopes", {
+    p_role_id: parsedRoleId,
+    p_scopes: scopes,
+  });
+
+  if (error) {
+    throw mapDatabaseError(error, {
+      ROLE_ASSIGN_DATA_SCOPES_FORBIDDEN:
+        "没有配置数据权限的操作权限",
+      USER_NOT_ACTIVE: "当前账号不可用，请重新登录",
+      INVALID_DATA_SCOPE_FORMAT: "数据权限格式不正确",
+      ROLE_NOT_FOUND: "角色不存在，请刷新页面后重试",
+      SUPER_ADMIN_DATA_SCOPE_PROTECTED:
+        "超级管理员的数据权限不可修改",
+      DATA_SCOPE_MODULE_NOT_SUPPORTED:
+        "暂不支持该业务模块的数据权限",
+      INVALID_VIEW_SCOPE: "查看范围不合法",
+      INVALID_EDIT_SCOPE: "修改范围不合法",
+      EDIT_SCOPE_EXCEEDS_VIEW_SCOPE:
+        "修改范围不能超过查看范围",
     });
   }
 }

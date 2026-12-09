@@ -107,3 +107,24 @@ export type UserRoleAssignmentData = {
   roles: UserRoleOption[];
   selectedRoleIds: string[];
 };
+
+// 数据范围
+export type DataScope = "none" | "own" | "all";
+
+// 角色在某个模块的数据权限
+export type RoleDataScope = {
+  id: string;
+  role_id: string;
+  module: string;
+  view_scope: DataScope;
+  edit_scope: DataScope;
+  created_at: string;
+  updated_at: string;
+};
+
+// 保存角色数据权限时使用
+export type RoleDataScopeInput = {
+  module: string;
+  view_scope: DataScope;
+  edit_scope: DataScope;
+};

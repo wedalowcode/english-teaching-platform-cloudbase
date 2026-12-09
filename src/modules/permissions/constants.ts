@@ -25,4 +25,5 @@ export type PermissionCode =
   | "roles:update"
   | "roles:set_status"
   | "roles:assign_permissions"
+  | "roles:assign_data_scopes"
   | "permissions:list";

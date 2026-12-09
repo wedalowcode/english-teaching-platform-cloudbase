@@ -23,6 +23,8 @@ import {
   permissionModuleLabels,
 } from "@/modules/permissions/constants";
 
+import RoleDataScopesContent from "@/modules/roles/components/RoleDataScopesContent";
+
 import {
   saveRolePermissions,
 } from "@/modules/roles/service";
@@ -957,6 +959,12 @@ export default function RolePermissionsContent({
           )}
         </div>
       </div>
+
+      {/* 数据权限配置 */}
+      <RoleDataScopesContent
+        roleId={data.role.id}
+        roleCode={data.role.code}
+      />
 
       <PermissionSaveBar
         count={selectedIds.length}
