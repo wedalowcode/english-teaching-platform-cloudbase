@@ -171,7 +171,7 @@ english-teaching-platform-cloudbase/
 
 数据库结构变更通过 SQL Migration 管理。
 
-`cloudbase/migrations/` 只保留一套可重复初始化的基线（用户底座、RBAC、函数与策略、审计、种子），新环境按顺序执行即可达到当前终态；上线后的新需求再追加独立迁移。
+`cloudbase/migrations/` 根目录保留与现有环境 migration history 对齐的历史迁移和增量迁移；新环境可使用 `_baseline/` 下的五个终态文件（用户底座、RBAC、函数与策略、审计、种子）直接初始化。
 
 具体初始化步骤、首个超级管理员绑定方式和追加迁移规则见 [迁移说明](./cloudbase/migrations/README.md)。
 
