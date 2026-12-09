@@ -4,13 +4,27 @@ import { toast } from "sonner";
 
 import { Search, X } from "lucide-react";
 
+import {
+  Alert,
+  AlertDescription,
+} from "@/components/ui/alert";
+
 import { Badge } from "@/components/ui/badge";
 
 import { Button } from "@/components/ui/button";
 
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
 import { Checkbox } from "@/components/ui/checkbox";
 
 import { Input } from "@/components/ui/input";
+
+import { Skeleton } from "@/components/ui/skeleton";
 
 import {
   Sheet,
@@ -238,38 +252,44 @@ function AssignUserRolesPanel({
           />
 
           {keyword.trim() !== "" && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               aria-label="清空搜索"
               onClick={() => setKeyword("")}
-              className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground"
             >
               <X className="size-4" />
-            </button>
+            </Button>
           )}
         </div>
 
         {loading ? (
-          <div className="rounded-lg border py-10 text-center text-sm text-muted-foreground">
-            正在加载角色...
+          <div className="space-y-2">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
           </div>
         ) : error ? (
-          <div className="rounded-lg border py-10 text-center text-sm text-destructive">
-            {error}
-          </div>
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : filteredRoles.length === 0 ? (
-          <div className="rounded-lg border py-10 text-center text-sm text-muted-foreground">
+          <Card className="py-10 text-center text-sm text-muted-foreground">
             没有符合条件的角色
-          </div>
+          </Card>
         ) : (
           <div className="space-y-3">
             {activeRoles.length > 0 && (
-              <section className="overflow-hidden rounded-lg border bg-card">
-                <div className="border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
-                  角色列表
-                </div>
+              <Card size="sm" className="gap-0">
+                <CardHeader className="border-b bg-muted/40 px-4 py-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground">
+                    角色列表
+                  </CardTitle>
+                </CardHeader>
 
-                <div className="divide-y">
+                <CardContent className="divide-y p-0">
                   {activeRoles.map((role) => (
                     <RoleRow
                       key={role.id}
@@ -279,17 +299,19 @@ function AssignUserRolesPanel({
                       onToggle={handleToggleRole}
                     />
                   ))}
-                </div>
-              </section>
+                </CardContent>
+              </Card>
             )}
 
             {disabledRoles.length > 0 && (
-              <section className="overflow-hidden rounded-lg border bg-card">
-                <div className="border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
-                  历史停用角色
-                </div>
+              <Card size="sm" className="gap-0">
+                <CardHeader className="border-b bg-muted/40 px-4 py-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground">
+                    历史停用角色
+                  </CardTitle>
+                </CardHeader>
 
-                <div className="divide-y">
+                <CardContent className="divide-y p-0">
                   {disabledRoles.map((role) => (
                     <RoleRow
                       key={role.id}
@@ -299,8 +321,8 @@ function AssignUserRolesPanel({
                       onToggle={handleToggleRole}
                     />
                   ))}
-                </div>
-              </section>
+                </CardContent>
+              </Card>
             )}
           </div>
         )}

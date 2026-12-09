@@ -12,6 +12,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import {
+  Alert,
+  AlertDescription,
+} from "@/components/ui/alert";
+
 import { Input } from "@/components/ui/input";
 
 import { Label } from "@/components/ui/label";
@@ -130,12 +135,9 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <p
-                className="text-sm text-destructive"
-                role="alert"
-              >
-                {error}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             )}
 
             <Button

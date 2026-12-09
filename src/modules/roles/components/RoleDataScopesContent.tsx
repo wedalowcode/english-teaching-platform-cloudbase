@@ -4,7 +4,17 @@ import { toast } from "sonner";
 
 import { Save } from "lucide-react";
 
+import {
+  Alert,
+  AlertDescription,
+} from "@/components/ui/alert";
+
 import { Button } from "@/components/ui/button";
+
+import {
+  Card,
+  CardContent,
+} from "@/components/ui/card";
 
 import {
   Select,
@@ -13,6 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
+import { Skeleton } from "@/components/ui/skeleton";
 
 import {
   Table,
@@ -24,6 +36,8 @@ import {
 } from "@/components/ui/table";
 
 import { usePermissions } from "@/contexts/PermissionContext";
+
+import StickyActionBar from "@/components/common/StickyActionBar";
 
 import {
   getRoleDataScopes,
@@ -219,16 +233,19 @@ export default function RoleDataScopesContent({
 
   if (loading) {
     return (
-      <div className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">
-        正在加载数据范围...
+      <div className="space-y-4">
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-32 w-full" />
       </div>
     );
   }
 
   if (error && scopes.length === 0) {
     return (
-      <div className="space-y-3 rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">
-        <p>{error}</p>
+      <Card className="items-center gap-3 p-6 text-center">
+        <p className="text-sm text-muted-foreground">
+          {error}
+        </p>
 
         <Button
           variant="outline"
@@ -237,7 +254,7 @@ export default function RoleDataScopesContent({
         >
           重新加载
         </Button>
-      </div>
+      </Card>
     );
   }
 
@@ -248,122 +265,126 @@ export default function RoleDataScopesContent({
       </p>
 
       {readOnly && (
-        <div className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
-          当前角色或账号不允许修改数据范围。
-        </div>
+        <Alert>
+          <AlertDescription>
+            当前角色或账号不允许修改数据范围。
+          </AlertDescription>
+        </Alert>
       )}
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-4">模块</TableHead>
-              <TableHead>查看范围</TableHead>
-              <TableHead>修改范围</TableHead>
-            </TableRow>
-          </TableHeader>
+      <Card size="sm" className="gap-0 p-0">
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">模块</TableHead>
+                <TableHead>查看范围</TableHead>
+                <TableHead>修改范围</TableHead>
+              </TableRow>
+            </TableHeader>
 
-          <TableBody>
-            {dataScopeModules.map((module) => {
-              const scope = scopes.find(
-                (item) => item.module === module.module
-              );
+            <TableBody>
+              {dataScopeModules.map((module) => {
+                const scope = scopes.find(
+                  (item) => item.module === module.module
+                );
 
-              if (!scope) return null;
+                if (!scope) return null;
 
-              return (
-                <TableRow key={module.module}>
-                  <TableCell className="pl-4">
-                    <div className="font-medium">
-                      {module.label}
-                    </div>
+                return (
+                  <TableRow key={module.module}>
+                    <TableCell className="pl-4">
+                      <div className="font-medium">
+                        {module.label}
+                      </div>
 
-                    <div className="text-xs text-muted-foreground">
-                      {module.module}
-                    </div>
-                  </TableCell>
+                      <div className="text-xs text-muted-foreground">
+                        {module.module}
+                      </div>
+                    </TableCell>
 
-                  <TableCell>
-                    <Select
-                      value={scope.view_scope}
-                      disabled={readOnly || saving}
-                      onValueChange={(value) =>
-                        updateScope(
-                          module.module,
-                          "view_scope",
-                          value as DataScope
-                        )
-                      }
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="w-40"
+                    <TableCell>
+                      <Select
+                        value={scope.view_scope}
+                        disabled={readOnly || saving}
+                        onValueChange={(value) =>
+                          updateScope(
+                            module.module,
+                            "view_scope",
+                            value as DataScope
+                          )
+                        }
                       >
-                        <SelectValue />
-                      </SelectTrigger>
+                        <SelectTrigger
+                          size="sm"
+                          className="w-40"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
 
-                      <SelectContent>
-                        {dataScopeOptions.map((option) => (
-                          <SelectItem
-                            key={option.value}
-                            value={option.value}
-                          >
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
+                        <SelectContent>
+                          {dataScopeOptions.map((option) => (
+                            <SelectItem
+                              key={option.value}
+                              value={option.value}
+                            >
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
 
-                  <TableCell>
-                    <Select
-                      value={scope.edit_scope}
-                      disabled={readOnly || saving}
-                      onValueChange={(value) =>
-                        updateScope(
-                          module.module,
-                          "edit_scope",
-                          value as DataScope
-                        )
-                      }
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="w-40"
+                    <TableCell>
+                      <Select
+                        value={scope.edit_scope}
+                        disabled={readOnly || saving}
+                        onValueChange={(value) =>
+                          updateScope(
+                            module.module,
+                            "edit_scope",
+                            value as DataScope
+                          )
+                        }
                       >
-                        <SelectValue />
-                      </SelectTrigger>
+                        <SelectTrigger
+                          size="sm"
+                          className="w-40"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
 
-                      <SelectContent>
-                        {dataScopeOptions.map((option) => (
-                          <SelectItem
-                            key={option.value}
-                            value={option.value}
-                            disabled={
-                              (option.value === "all" &&
-                                scope.view_scope !== "all") ||
-                              (option.value === "own" &&
-                                scope.view_scope === "none")
-                            }
-                          >
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
+                        <SelectContent>
+                          {dataScopeOptions.map((option) => (
+                            <SelectItem
+                              key={option.value}
+                              value={option.value}
+                              disabled={
+                                (option.value === "all" &&
+                                  scope.view_scope !== "all") ||
+                                (option.value === "own" &&
+                                  scope.view_scope === "none")
+                              }
+                            >
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
                 </TableRow>
               );
             })}
-          </TableBody>
-        </Table>
-      </div>
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       <p className="text-xs text-muted-foreground">
         修改范围不能超过查看范围；查看范围为「不可访问」时不能配置修改范围。
       </p>
 
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+      <StickyActionBar>
         <div className="text-sm">
           {hasChanged ? (
             <span className="text-amber-600">
@@ -383,7 +404,7 @@ export default function RoleDataScopesContent({
           <Save />
           {saving ? "正在保存..." : "保存数据范围"}
         </Button>
-      </div>
+      </StickyActionBar>
     </div>
   );
 }

@@ -8,6 +8,8 @@ import { toast } from "sonner";
 
 import { ArrowLeft } from "lucide-react";
 
+import PageLoading from "@/components/common/PageLoading";
+
 import PageMessage from "@/components/common/PageMessage";
 
 import { Button } from "@/components/ui/button";
@@ -133,11 +135,7 @@ export default function RoleEditPage() {
   }
 
   if (loading) {
-    return (
-      <div className="py-12 text-center text-sm text-muted-foreground">
-        正在加载角色信息...
-      </div>
-    );
+    return <PageLoading />;
   }
 
   if (loadError) {

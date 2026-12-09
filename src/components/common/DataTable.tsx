@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Card } from "@/components/ui/card";
+
 import {
   Table,
   TableBody,
@@ -46,7 +48,7 @@ export default function DataTable<T>({
   emptyText = "暂无数据",
 }: DataTableProps<T>) {
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <Card className="gap-0 p-0">
       <Table className="min-w-max">
         <TableHeader>
           <TableRow>
@@ -121,6 +123,6 @@ export default function DataTable<T>({
         onPageChange={onPageChange}
         onPageSizeChange={onPageSizeChange}
       />
-    </div>
+    </Card>
   );
 }

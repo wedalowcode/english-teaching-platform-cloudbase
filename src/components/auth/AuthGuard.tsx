@@ -18,13 +18,22 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import { Skeleton } from "@/components/ui/skeleton";
+
+import PageLoading from "@/components/common/PageLoading";
+
 export function GuestOnly() {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-        正在检查登录状态...
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <div className="w-full max-w-md space-y-4">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-9 w-full" />
+        </div>
       </div>
     );
   }
@@ -57,7 +66,7 @@ export function RequireAuth() {
   ) {
     return (
       <div className="p-8">
-        正在检查账号状态...
+        <PageLoading />
       </div>
     );
   }

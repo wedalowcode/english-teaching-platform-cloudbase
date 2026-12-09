@@ -6,6 +6,8 @@ import { toast } from "sonner";
 
 import { ArrowLeft, Plus } from "lucide-react";
 
+import PageLoading from "@/components/common/PageLoading";
+
 import PageMessage from "@/components/common/PageMessage";
 
 import DataTable, {
@@ -15,6 +17,11 @@ import DataTable, {
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 
 import { usePermissions } from "@/contexts/PermissionContext";
+
+import {
+  Alert,
+  AlertDescription,
+} from "@/components/ui/alert";
 
 import { Badge } from "@/components/ui/badge";
 
@@ -180,11 +187,7 @@ export default function RoleMembersContent({
   }
 
   if (loadingRole) {
-    return (
-      <div className="py-12 text-center text-sm text-muted-foreground">
-        正在加载角色信息...
-      </div>
-    );
+    return <PageLoading />;
   }
 
   if (loadError) {
@@ -231,9 +234,11 @@ export default function RoleMembersContent({
         </div>
       </div>
 
-      <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200">
-        当前阶段，角色成员尚未参与授权，权限切换完成后生效。
-      </div>
+      <Alert>
+        <AlertDescription>
+          角色成员用于维护角色与用户的归属关系，成员会继承该角色已配置的功能权限与数据范围。
+        </AlertDescription>
+      </Alert>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {can("users:assign_role") && (

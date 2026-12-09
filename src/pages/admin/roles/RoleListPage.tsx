@@ -20,6 +20,8 @@ import DataTable, {
   type DataTableColumn,
 } from "@/components/common/DataTable";
 
+import ListFilterBar from "@/components/common/ListFilterBar";
+
 import { useListQuery } from "@/hooks/useListQuery";
 
 import RoleRowActions from "@/modules/roles/components/RoleRowActions";
@@ -111,7 +113,7 @@ export default function RoleListPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+      <ListFilterBar>
         <Input
           placeholder="搜索角色名称或编码"
           className="w-full md:w-72"
@@ -154,7 +156,7 @@ export default function RoleListPage() {
         <Button variant="outline" onClick={list.clear}>
           重置
         </Button>
-      </div>
+      </ListFilterBar>
 
       <div className="flex justify-end">
         <Button onClick={() => navigate("/admin/roles/new")}>

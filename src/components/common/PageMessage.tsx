@@ -1,3 +1,8 @@
+import {
+  Alert,
+  AlertDescription,
+} from "@/components/ui/alert";
+
 import { Button } from "@/components/ui/button";
 
 type PageMessageProps = {
@@ -16,15 +21,9 @@ export default function PageMessage({
 }: PageMessageProps) {
   return (
     <div className="space-y-4">
-      <p
-        className={
-          destructive
-            ? "text-sm text-destructive"
-            : "text-sm text-muted-foreground"
-        }
-      >
-        {message}
-      </p>
+      <Alert variant={destructive ? "destructive" : "default"}>
+        <AlertDescription>{message}</AlertDescription>
+      </Alert>
 
       <Button variant="outline" onClick={onBack}>
         {backText}

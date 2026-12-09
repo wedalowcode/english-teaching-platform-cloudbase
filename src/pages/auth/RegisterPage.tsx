@@ -16,6 +16,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import {
+  Alert,
+  AlertDescription,
+} from "@/components/ui/alert";
+
 import { Input } from "@/components/ui/input";
 
 import { Label } from "@/components/ui/label";
@@ -224,12 +229,9 @@ export default function RegisterPage() {
               </div>
 
               {error && (
-                <p
-                  className="text-sm text-destructive"
-                  role="alert"
-                >
-                  {error}
-                </p>
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
               )}
 
               <Button
@@ -255,12 +257,14 @@ export default function RegisterPage() {
               className="space-y-5"
               onSubmit={handleVerify}
             >
-              <div className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
-                验证码已发送至：
-                <span className="font-medium text-foreground">
-                  {" "}{email}
-                </span>
-              </div>
+              <Alert>
+                <AlertDescription>
+                  验证码已发送至：
+                  <span className="font-medium text-foreground">
+                    {" "}{email}
+                  </span>
+                </AlertDescription>
+              </Alert>
 
               <div className="space-y-2">
                 <Label htmlFor="code">
@@ -282,12 +286,9 @@ export default function RegisterPage() {
               </div>
 
               {error && (
-                <p
-                  className="text-sm text-destructive"
-                  role="alert"
-                >
-                  {error}
-                </p>
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
               )}
 
               <Button

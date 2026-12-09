@@ -12,6 +12,16 @@ import { Badge } from "@/components/ui/badge";
 
 import { Button } from "@/components/ui/button";
 
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+import StickyActionBar from "@/components/common/StickyActionBar";
+
 import { Checkbox } from "@/components/ui/checkbox";
 
 import { Input } from "@/components/ui/input";
@@ -128,7 +138,7 @@ function PermissionToolbar({
   const searching = keyword.trim() !== "";
 
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-4">
+    <Card className="gap-3 p-4">
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -142,14 +152,16 @@ function PermissionToolbar({
         />
 
         {searching && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             aria-label="清空搜索"
             onClick={() => onKeywordChange("")}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground"
           >
             <X className="size-4" />
-          </button>
+          </Button>
         )}
       </div>
 
@@ -180,7 +192,7 @@ function PermissionToolbar({
           </span>
         )}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -209,12 +221,14 @@ function PermissionModuleList({
 }) {
   return (
     <aside className="lg:sticky lg:top-4 lg:self-start">
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="border-b bg-muted/40 px-4 py-3 text-sm font-medium">
-          权限模块
-        </div>
+      <Card size="sm" className="gap-0">
+        <CardHeader className="border-b bg-muted/40 px-4 py-3">
+          <CardTitle className="text-sm font-medium">
+            权限模块
+          </CardTitle>
+        </CardHeader>
 
-        <div className="max-h-[60vh] space-y-1 overflow-y-auto p-2">
+        <CardContent className="max-h-[60vh] space-y-1 overflow-y-auto p-2">
           {modules.map((item) => {
             const active =
               !searching && item.module === activeModule;
@@ -247,13 +261,13 @@ function PermissionModuleList({
               </button>
             );
           })}
-        </div>
+        </CardContent>
 
-        <div className="border-t px-4 py-3 text-xs text-muted-foreground">
+        <CardFooter className="border-t bg-transparent px-4 py-3 text-xs text-muted-foreground">
           共 {modules.length} 个模块 · 已选 {grantedAll}/
           {totalAll}
-        </div>
-      </div>
+        </CardFooter>
+      </Card>
     </aside>
   );
 }
@@ -366,8 +380,8 @@ function PermissionModulePanel({
   const groups = splitPermissions(permissions);
 
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
-      <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-3">
+    <Card size="sm" className="gap-0">
+      <CardHeader className="flex flex-row items-center gap-3 border-b bg-muted/40 px-4 py-3">
         {/* 全选始终作用于整个模块，而不是当前搜索结果 */}
         <Checkbox
           checked={allChecked}
@@ -399,9 +413,9 @@ function PermissionModulePanel({
           已选 {selectedActiveCount} /{" "}
           {activePermissions.length}
         </span>
-      </div>
+      </CardHeader>
 
-      <div className="divide-y">
+      <CardContent className="divide-y p-0">
         {groups.length === 0 ? (
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
             {emptyHint}
@@ -426,8 +440,8 @@ function PermissionModulePanel({
             </div>
           ))
         )}
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -448,7 +462,7 @@ function PermissionSaveBar({
   onSave: () => void;
 }) {
   return (
-    <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+    <StickyActionBar>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Badge variant="secondary">
           已选择 {count} 项权限
@@ -482,7 +496,7 @@ function PermissionSaveBar({
           {saving ? "正在保存..." : "保存功能权限"}
         </Button>
       </div>
-    </div>
+    </StickyActionBar>
   );
 }
 
@@ -845,13 +859,13 @@ export default function RolePermissionsContent({
 
         <div className="min-w-0 space-y-4">
           {data.permissions.length === 0 ? (
-            <div className="rounded-lg border py-12 text-center text-sm text-muted-foreground">
+            <Card className="py-12 text-center text-sm text-muted-foreground">
               暂无权限目录
-            </div>
+            </Card>
           ) : visibleGroups.length === 0 ? (
-            <div className="rounded-lg border py-12 text-center text-sm text-muted-foreground">
+            <Card className="py-12 text-center text-sm text-muted-foreground">
               没有符合条件的权限
-            </div>
+            </Card>
           ) : (
             visibleGroups.map(([module, permissions]) => (
               <PermissionModulePanel

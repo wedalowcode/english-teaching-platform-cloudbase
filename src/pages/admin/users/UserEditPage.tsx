@@ -7,6 +7,9 @@ import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+
+import PageLoading from "@/components/common/PageLoading";
+
 import PageMessage from "@/components/common/PageMessage"
 import {
   Card,
@@ -120,11 +123,7 @@ export default function UserEditPage() {
 
   // 加载中
   if (loading) {
-    return (
-      <div className="py-12 text-center text-sm text-muted-foreground">
-        正在加载用户资料...
-      </div>
-    );
+    return <PageLoading />;
   }
 
   // 加载失败

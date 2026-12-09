@@ -12,7 +12,22 @@ import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 
+import PageLoading from "@/components/common/PageLoading";
+
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+
 import { Button } from "@/components/ui/button";
+
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 
 import {
   getRolePermissionPageData,
@@ -179,11 +194,7 @@ export default function RolePermissionsPage() {
   }
 
   if (loading) {
-    return (
-      <div className="py-12 text-center text-sm text-muted-foreground">
-        正在加载权限配置...
-      </div>
-    );
+    return <PageLoading />;
   }
 
   if (error || !data) {
@@ -193,12 +204,13 @@ export default function RolePermissionsPage() {
           {error || "权限配置数据不存在"}
         </p>
 
-        <button
-          className="text-sm underline"
+        <Button
+          variant="link"
+          className="h-auto p-0"
           onClick={() => navigate("/admin/roles")}
         >
           返回角色列表
-        </button>
+        </Button>
       </div>
     );
   }
@@ -260,15 +272,23 @@ export default function RolePermissionsPage() {
 
       {/* 强提示保留，其余说明收敛为一行 */}
       {data.role.status === "disabled" && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
-          角色已停用，配置的权限暂不生效。重新启用角色后，相关授权才会恢复。
-        </div>
+        <Alert className="border-amber-500/40 bg-amber-500/5">
+          <AlertTitle>角色已停用</AlertTitle>
+
+          <AlertDescription>
+            配置的权限暂不生效。重新启用角色后，相关授权才会恢复。
+          </AlertDescription>
+        </Alert>
       )}
 
       {isSuperAdmin && (
-        <div className="rounded-lg border bg-muted/30 p-4 text-sm">
-          超级管理员拥有全部有效权限，不可修改。当前页面仅供查看。
-        </div>
+        <Alert>
+          <AlertTitle>超级管理员只读</AlertTitle>
+
+          <AlertDescription>
+            超级管理员拥有全部有效权限，不可修改。当前页面仅供查看。
+          </AlertDescription>
+        </Alert>
       )}
 
       {!isSuperAdmin && (
@@ -278,26 +298,18 @@ export default function RolePermissionsPage() {
       )}
 
       {/* 一级 Tab：功能权限 / 数据范围 */}
-      <div
-        role="tablist"
-        aria-label="权限配置分类"
-        className="inline-flex rounded-lg border bg-muted/40 p-1"
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          changeTab(value as PermissionTab)
+        }
+        className="gap-4"
       >
-        {tabs.map((item) => {
-          const active = item.key === tab;
-
-          return (
-            <button
+        <TabsList>
+          {tabs.map((item) => (
+            <TabsTrigger
               key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => changeTab(item.key)}
-              className={`flex items-center gap-2 rounded-md px-4 py-1.5 text-sm transition-colors ${
-                active
-                  ? "bg-background font-medium shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              value={item.key}
             >
               {item.label}
 
@@ -307,30 +319,30 @@ export default function RolePermissionsPage() {
                   className="size-1.5 rounded-full bg-amber-500"
                 />
               )}
-            </button>
-          );
-        })}
-      </div>
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-      {/* 两个工作区保持挂载，切换 Tab 不会丢失未保存的编辑 */}
-      <div hidden={tab !== "functional"}>
-        <RolePermissionsContent
-          key={`functional-${permVersion}`}
-          data={data}
-          onSaved={handleSaved}
-          onDirtyChange={setFunctionalDirty}
-        />
-      </div>
-
-      {canAssignDataScopes && (
-        <div hidden={tab !== "data"}>
-          <RoleDataScopesContent
-            roleId={data.role.id}
-            roleCode={data.role.code}
-            onDirtyChange={setDataDirty}
+        {/* 两个工作区保持挂载，切换 Tab 不会丢失未保存的编辑 */}
+        <TabsContent value="functional" keepMounted>
+          <RolePermissionsContent
+            key={`functional-${permVersion}`}
+            data={data}
+            onSaved={handleSaved}
+            onDirtyChange={setFunctionalDirty}
           />
-        </div>
-      )}
+        </TabsContent>
+
+        {canAssignDataScopes && (
+          <TabsContent value="data" keepMounted>
+            <RoleDataScopesContent
+              roleId={data.role.id}
+              roleCode={data.role.code}
+              onDirtyChange={setDataDirty}
+            />
+          </TabsContent>
+        )}
+      </Tabs>
 
       {/* 离开页面确认：覆盖两个工作区的未保存修改 */}
       <ConfirmDialog

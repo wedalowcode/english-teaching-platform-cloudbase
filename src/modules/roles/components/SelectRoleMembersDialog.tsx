@@ -17,9 +17,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
+import { Badge } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
 
+import { Card } from "@/components/ui/card";
+
 import { Input } from "@/components/ui/input";
+
+import { Skeleton } from "@/components/ui/skeleton";
 
 import Pagination from "@/components/common/Pagination";
 
@@ -305,8 +311,10 @@ function SelectRoleMembersContent({
 
           <div className="max-h-80 min-h-60 space-y-1 overflow-y-auto">
             {loading ? (
-              <div className="py-12 text-center text-sm text-muted-foreground">
-                正在加载...
+              <div className="space-y-2">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
               </div>
             ) : users.length === 0 ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
@@ -374,7 +382,7 @@ function SelectRoleMembersContent({
         </div>
 
         {/* 右侧已选用户 */}
-        <div className="flex min-h-0 flex-col rounded-lg border p-3">
+        <Card className="min-h-0 p-3">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-medium">
               已选成员
@@ -392,26 +400,29 @@ function SelectRoleMembersContent({
               </div>
             ) : (
               selectedUsers.map((user) => (
-                <div
+                <Badge
                   key={user.id}
-                  className="flex h-8 max-w-full items-center gap-2 rounded-full border bg-muted px-3 text-sm"
+                  variant="secondary"
+                  className="h-8 max-w-full gap-2 px-3 text-sm font-normal"
                 >
                   <span className="max-w-40 truncate">
                     {user.name || user.email}
                   </span>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-xs"
                     disabled={submitting}
                     aria-label={`移除${user.name}`}
-                    className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                    className="text-muted-foreground"
                     onClick={() =>
                       handleRemoveSelected(user.id)
                     }
                   >
                     <X className="size-3" />
-                  </button>
-                </div>
+                  </Button>
+                </Badge>
               ))
             )}
           </div>
@@ -419,7 +430,7 @@ function SelectRoleMembersContent({
           <p className="mt-auto pt-3 text-xs text-muted-foreground">
             翻页或搜索不会清空已经选择的用户。
           </p>
-        </div>
+        </Card>
       </div>
 
       <DialogFooter>
