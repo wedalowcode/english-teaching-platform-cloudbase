@@ -774,7 +774,7 @@ export async function saveRoleDataScopes(
         "暂不支持该业务模块的数据权限",
       INVALID_VIEW_SCOPE: "查看范围不合法",
       INVALID_EDIT_SCOPE: "修改范围不合法",
-      EDIT_SCOPE_EXCEEDS_VIEW_SCOPE:
+      INVALID_DATA_SCOPE_COMBINATION:
         "修改范围不能超过查看范围",
     });
   }

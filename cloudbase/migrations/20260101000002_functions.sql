@@ -901,6 +901,11 @@ BEGIN
     RETURN 'none';
   END IF;
 
+  -- 超级管理员默认拥有全部数据范围，不依赖 role_data_scopes 配置
+  IF public.is_super_admin() THEN
+    RETURN 'all';
+  END IF;
+
   SELECT COALESCE(
     MAX(
       CASE
@@ -1068,10 +1073,14 @@ BEGIN
         'INVALID_EDIT_SCOPE';
     END IF;
 
-    IF v_scope.view_scope <> 'all'
-       AND v_scope.edit_scope = 'all' THEN
+    -- 组合约束：none 只能配 none；own 只能配 none/own；all 不受限
+    IF NOT (
+      (v_scope.view_scope = 'none' AND v_scope.edit_scope = 'none')
+      OR (v_scope.view_scope = 'own' AND v_scope.edit_scope IN ('none', 'own'))
+      OR (v_scope.view_scope = 'all')
+    ) THEN
       RAISE EXCEPTION
-        'EDIT_SCOPE_EXCEEDS_VIEW_SCOPE';
+        'INVALID_DATA_SCOPE_COMBINATION';
     END IF;
 
     INSERT INTO public.role_data_scopes (

@@ -11,6 +11,7 @@ cloudbase/migrations/
   20260101000002_functions.sql  # 函数、触发器、RPC
   20260101000003_policies.sql   # RLS 策略（仅按权限码）
   20260101000004_seeds.sql      # 系统角色、权限目录、超管角色授权
+  20261209140000_fix_data_scope_rules.sql  # 已有环境的增量修正（新环境可忽略）
   README.md
 ```
 
@@ -70,13 +71,17 @@ WHERE r.code = 'super_admin';
 
 - 已经执行过历史迁移的环境，**不要重放这套基线**，否则会与现有对象冲突。
 - 历史迁移文件已移入 `cloudbase/migrations/_archive/`，仅用于查阅，不参与新环境初始化。
-- 需要让旧环境与基线对齐时，只能重建数据库，或针对差异单独编写升级迁移。
+- 需要修正数据范围规则时，执行 `20261209140000_fix_data_scope_rules.sql`：
+  - 超级管理员默认拥有全部数据范围，不再依赖 `role_data_scopes` 配置；
+  - 收紧 `view_scope` / `edit_scope` 组合约束。
+- 其他差异仍需单独编写升级迁移，或重建数据库。
 
 ## 后续增量
 
 基线发布后，新需求只追加新迁移，例如：
 
 ```text
+20261209140000_fix_data_scope_rules.sql
 20261215000001_add_customers_table.sql
 20261220000001_add_customers_list_permission.sql
 ```

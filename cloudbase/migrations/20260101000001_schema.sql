@@ -254,8 +254,9 @@ CREATE TABLE public.role_data_scopes (
 
   CONSTRAINT role_data_scopes_edit_within_view
     CHECK (
-      view_scope = 'all'
-      OR edit_scope IN ('none', 'own')
+      (view_scope = 'none' AND edit_scope = 'none')
+      OR (view_scope = 'own' AND edit_scope IN ('none', 'own'))
+      OR (view_scope = 'all')
     )
 );
 

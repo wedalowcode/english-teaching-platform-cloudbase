@@ -92,8 +92,12 @@ export const roleDataScopeItemSchema = z
   })
   .refine(
     (data) =>
-      data.view_scope === "all" ||
-      data.edit_scope !== "all",
+      (data.view_scope === "none" &&
+        data.edit_scope === "none") ||
+      (data.view_scope === "own" &&
+        (data.edit_scope === "none" ||
+          data.edit_scope === "own")) ||
+      data.view_scope === "all",
     {
       message: "修改范围不能超过查看范围",
       path: ["edit_scope"],
