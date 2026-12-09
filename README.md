@@ -171,7 +171,9 @@ english-teaching-platform-cloudbase/
 
 数据库结构变更通过 SQL Migration 管理。
 
-每一次结构调整都有对应的迁移文件，便于追踪数据库变化，也方便不同环境保持一致。
+`cloudbase/migrations/` 只保留一套可重复初始化的基线（用户底座、RBAC、函数与策略、审计、种子），新环境按顺序执行即可达到当前终态；上线后的新需求再追加独立迁移。
+
+具体初始化步骤、首个超级管理员绑定方式和追加迁移规则见 [迁移说明](./cloudbase/migrations/README.md)。
 
 ### 5. 面向真实业务持续迭代
 
