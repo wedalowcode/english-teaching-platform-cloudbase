@@ -19,12 +19,7 @@ export type CustomerDetail = {
   source: string | null;
 };
 
-export type CustomerFormValues = {
-  name: string;
-  phone: string;
-  wechat: string;
-  source: string;
-};
+export type { CustomerFormValues } from "./schema";
 
 export type CustomerListParams = {
   keyword: string;

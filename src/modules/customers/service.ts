@@ -108,17 +108,24 @@ export async function createCustomer(
 
   const db = rdb();
 
-  const { error } = await db
+  const { data: inserted, error } = await db
     .from("customers")
     .insert({
       name: data.name,
       phone: data.phone,
       wechat: data.wechat || null,
       source: data.source || null,
-    });
+    })
+    .select("id")
+    .single();
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  // RLS 下无权限的插入可能不报错但没有真正写入
+  if (!inserted) {
+    throw new Error("无权创建客户或创建失败");
   }
 }
 

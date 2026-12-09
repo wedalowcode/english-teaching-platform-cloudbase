@@ -14,6 +14,8 @@ import ListFilterBar from "@/components/common/ListFilterBar";
 
 import { useListQuery } from "@/hooks/useListQuery";
 
+import { useBusinessUser } from "@/contexts/BusinessUserContext";
+
 import { usePermissions } from "@/contexts/PermissionContext";
 
 import {
@@ -26,7 +28,10 @@ import type {
 
 import CustomerRowActions from "@/modules/customers/components/CustomerRowActions";
 
-const columns: DataTableColumn<CustomerListItem>[] = [
+function createColumns(
+  currentBusinessUserId: string | undefined
+): DataTableColumn<CustomerListItem>[] {
+  return [
   {
     key: "name",
     title: "客户姓名",
@@ -51,7 +56,11 @@ const columns: DataTableColumn<CustomerListItem>[] = [
     key: "owner_user_id",
     title: "归属代理",
     width: "140px",
-    render: (row) => row.owner?.name ?? "我",
+    render: (row) =>
+      row.owner?.name ??
+      (row.owner_user_id === currentBusinessUserId
+        ? "我"
+        : "他人"),
   },
   {
     key: "created_at",
@@ -60,12 +69,17 @@ const columns: DataTableColumn<CustomerListItem>[] = [
     render: (row) =>
       new Date(row.created_at).toLocaleString(),
   },
-];
+  ];
+}
 
 export default function CustomerListPage() {
   const navigate = useNavigate();
 
   const { can } = usePermissions();
+
+  const { businessUser } = useBusinessUser();
+
+  const columns = createColumns(businessUser?.id);
 
   const list = useListQuery<CustomerListItem>(
     getCustomerList,
