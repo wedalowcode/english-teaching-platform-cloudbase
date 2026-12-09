@@ -2,6 +2,7 @@ import {
   LayoutDashboard,
   ShieldCheck,
   Shield,
+  ContactRound,
 } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
@@ -44,6 +45,12 @@ export const adminMenuGroups: MenuGroup[] = [
   {
     title: "业务管理",
     items: [
+      {
+        title: "客户管理",
+        href: "/admin/customers",
+        icon: ContactRound,
+        permissionCode: "customers:list",
+      },
     ],
   },
   {

@@ -41,16 +41,24 @@ const RolePermissionsPage = lazy(
   () => import("@/pages/admin/roles/RolePermissionsPage"),
 );
 
+const CustomerListPage = lazy(
+  () => import("@/pages/admin/customers/CustomerListPage"),
+);
+
+const CustomerCreatePage = lazy(
+  () => import("@/pages/admin/customers/CustomerCreatePage"),
+);
+
+const CustomerEditPage = lazy(
+  () => import("@/pages/admin/customers/CustomerEditPage"),
+);
+
 // 给路由元素套一层权限守卫，避免每条路由重复写 JSX
 function guard(
   code: PermissionCode | readonly PermissionCode[],
-  element: ReactNode
+  element: ReactNode,
 ) {
-  return (
-    <RequirePermission code={code}>
-      {element}
-    </RequirePermission>
-  );
+  return <RequirePermission code={code}>{element}</RequirePermission>;
 }
 
 // 路由配置
@@ -93,17 +101,11 @@ export const routes: RouteObject[] = [
           },
           {
             path: "users/new",
-            element: guard(
-              ["users:list", "users:create"],
-              <UserCreatePage />
-            ),
+            element: guard(["users:list", "users:create"], <UserCreatePage />),
           },
           {
             path: "users/:id/edit",
-            element: guard(
-              ["users:list", "users:update"],
-              <UserEditPage />
-            ),
+            element: guard(["users:list", "users:update"], <UserEditPage />),
           },
           {
             path: "roles",
@@ -112,41 +114,44 @@ export const routes: RouteObject[] = [
 
           {
             path: "roles/new",
-            element: guard(
-              ["roles:list", "roles:create"],
-              <RoleCreatePage />
-            ),
+            element: guard(["roles:list", "roles:create"], <RoleCreatePage />),
           },
 
           {
             path: "roles/:id/edit",
-            element: guard(
-              ["roles:list", "roles:update"],
-              <RoleEditPage />
-            ),
+            element: guard(["roles:list", "roles:update"], <RoleEditPage />),
           },
 
           {
             path: "roles/:id/members",
             element: guard(
               ["roles:list", "users:list", "users:assign_role"],
-              <RoleMembersPage />
+              <RoleMembersPage />,
             ),
           },
           {
             path: "roles/:id/permissions",
             element: guard(
               ["roles:list", "roles:assign_permissions"],
-              <RolePermissionsPage />
+              <RolePermissionsPage />,
             ),
           },
           {
             path: "customers",
-            element: (
-              <ModulePlaceholder
-                title="客户管理"
-                description="管理平台客户资料和跟进记录"
-              />
+            element: guard("customers:list", <CustomerListPage />),
+          },
+          {
+            path: "customers/new",
+            element: guard(
+              ["customers:list", "customers:create"],
+              <CustomerCreatePage />,
+            ),
+          },
+          {
+            path: "customers/:id/edit",
+            element: guard(
+              ["customers:list", "customers:update"],
+              <CustomerEditPage />,
             ),
           },
           {

@@ -26,4 +26,8 @@ export type PermissionCode =
   | "roles:set_status"
   | "roles:assign_permissions"
   | "roles:assign_data_scopes"
-  | "permissions:list";
+  | "permissions:list"
+  | "customers:list"
+  | "customers:create"
+  | "customers:update"
+  | "customers:delete";
